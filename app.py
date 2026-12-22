@@ -37,6 +37,7 @@ from bin_manager import (
     update_yt_dlp,
 )
 from config_manager import (
+    APP_VERSION,
     AVAILABLE_GEMINI_MODELS,
     BGM_DIR,
     FONTS_DIR,
@@ -61,17 +62,19 @@ from stt_ai import (
     transcribe_groq,
     transcribe_local_whisper,
 )
+from updater import check_for_updates, download_and_launch_update
 from video_engine import (
     ENCODER_LABELS,
     QUALITY_MAP,
     RenderRequest,
     detect_hw_encoders,
+    get_hw_encoder_diagnostics,
     probe_duration,
     recommend_bgm_volume_for_loudnorm,
     render_short_video,
 )
 
-app = FastAPI(title="Sermon Shorts Studio v4")
+app = FastAPI(title=f"Sermon Shorts Studio v{APP_VERSION}")
 
 # ---------- Progress Store (with TTL eviction) ----------
 PROGRESS_LOCK = threading.Lock()
@@ -142,6 +145,12 @@ class KeyTestRequest(BaseModel):
 
 class EngineInstallRequest(BaseModel):
     engine: str
+    task_id: str = ""
+
+
+class UpdateInstallRequest(BaseModel):
+    asset_url: str
+    asset_name: str
     task_id: str = ""
 
 
@@ -244,15 +253,17 @@ def _load_bgm_catalog() -> Dict[str, dict]:
 # ---------- System / Settings APIs ----------
 @app.get("/api/health")
 def health():
-    return {"ok": True, "app": "Sermon Shorts Studio v4"}
+    return {"ok": True, "app": "Sermon Shorts Studio v4", "version": APP_VERSION}
 
 
 @app.get("/api/system-info")
-def system_info():
-    encoders = detect_hw_encoders()
+def system_info(refresh_gpu: bool = False):
+    encoders = detect_hw_encoders(force_refresh=refresh_gpu)
     pub_cfg = get_public_config()
     return {
+        "app_version": APP_VERSION,
         "encoders": [{"id": e, "label": ENCODER_LABELS.get(e, e)} for e in encoders],
+        "encoder_diagnostics": get_hw_encoder_diagnostics(),
         "recommended": encoders[0],
         "qualities": [{"id": k, "label": v["label"]} for k, v in QUALITY_MAP.items()],
         "gemini_models": AVAILABLE_GEMINI_MODELS,
@@ -263,6 +274,51 @@ def system_info():
         "active_stt_engine": resolve_stt_engine(),
         "engines": get_engine_status(),
     }
+
+
+@app.post("/api/encoders/refresh")
+def api_refresh_encoders():
+    encoders = detect_hw_encoders(force_refresh=True)
+    return {
+        "encoders": [{"id": e, "label": ENCODER_LABELS.get(e, e)} for e in encoders],
+        "recommended": encoders[0],
+        "encoder_diagnostics": get_hw_encoder_diagnostics(),
+    }
+
+
+@app.get("/api/update/check")
+def api_update_check():
+    return check_for_updates()
+
+
+@app.post("/api/update/install")
+def api_update_install(req: UpdateInstallRequest):
+    task_id = req.task_id.strip() or f"upd_{uuid.uuid4().hex[:8]}"
+    set_progress(task_id, status="running", stage="업데이트 준비", percent=2, message="업데이트 파일 확인 중...")
+
+    def _run():
+        try:
+            def _cb(pct: float, msg: str):
+                set_progress(task_id, stage="업데이트 다운로드", percent=pct, message=msg)
+            res = download_and_launch_update(req.asset_url, req.asset_name, progress_cb=_cb)
+            set_progress(
+                task_id,
+                status="done",
+                stage="업데이트 준비 완료",
+                percent=100,
+                message=res.get("message") or "완료",
+                result=res,
+            )
+            if res.get("should_shutdown"):
+                def _exit_after_notice():
+                    time.sleep(2.5)
+                    os._exit(0)
+                threading.Thread(target=_exit_after_notice, daemon=True).start()
+        except Exception as e:
+            _set_task_error(task_id, "업데이트", f"업데이트 실패: {e}", e)
+
+    threading.Thread(target=_run, daemon=True).start()
+    return {"task_id": task_id}
 
 
 @app.get("/api/config")

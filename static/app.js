@@ -209,11 +209,35 @@ const DEFAULT_STATE = {
   fadeOut: true,
   fadeOutSec: 1.2,
   outroEnabled: false,
+  outroStyle: "gradient",
+  outroTransition: "crossfade",
   outroDuration: 2.5,
   outroBgColor: "#1e2d44",
+  outroBgColor2: "#0f172a",
+  outroAccentColor: "#f3c84b",
+  outroDividerOn: true,
   outroTextColor: "#ffffff",
-  outroText: "함께 예배드립니다\n주님의 이름으로 축복합니다",
+  outroTextHlColor: "#f3c84b",
+  outroText: "함께 예배드립니다\n{c}주님의 이름으로 축복합니다{/c}",
   outroUseLogo: true,
+  outroLogoX: 540,
+  outroLogoY: 760,
+  outroLogoSize: 260,
+  outroLogoOpacity: 100,
+  outroTextFont: "Pretendard",
+  outroTextWeight: "700",
+  outroTextSize: 56,
+  outroTextLineHeight: 1.35,
+  outroTextLetterSpacing: 0,
+  outroTextAlign: "center",
+  outroTextX: 540,
+  outroTextY: 1090,
+  outroTextStrokeOn: false,
+  outroTextStrokeW: 4,
+  outroTextStrokeColor: "#0f172a",
+  outroTextShadowOn: true,
+  outroTextGlowOn: false,
+  outroTextGlowColor: "#facc15",
   thumbCleanNoSub: true,
   safeZoneOn: true,
   dragGuideOn: true,
@@ -238,6 +262,7 @@ let sourceMode = "youtube";
 let isPlayingPreview = false;
 let isAuditioningBgm = false;
 let showingOutroPreview = false;
+let latestUpdateInfo = null;
 
 // Drag & Snap State
 let hitBoxes = [];
@@ -246,7 +271,7 @@ let draggingBox = null;
 let selectedTargetId = "title";
 let dragStartMouse = { x: 0, y: 0 };
 let dragStartVal = { x: 0, y: 0 };
-let snapGuides = { vx: false };
+let snapGuides = { vx: false, hy: false, targetX: 540, targetY: 960, yLabel: "상하 중앙" };
 let nudgeStep = 4;
 
 // History (Ctrl+Z / Ctrl+Y)
@@ -468,7 +493,7 @@ function drawTextSp(c, text, x, y, sp, mode = "fill") {
   }
 }
 
-function parseRichLine(lineStr, defaultColor) {
+function parseRichLine(lineStr, defaultColor, accentColor = state.accentColor) {
   const tokens = [];
   const reg = /(\{c\}|\{\/c\}|\{#[0-9a-fA-F]{3,6}\}|\{\/\}|\{big\}|\{\/big\}|\{sm\}|\{\/sm\}|\{hl\}|\{\/hl\}|\{box\}|\{\/box\}|\{s\}|\{\/s\}|\{ds\}|\{\/ds\})/g;
   const colSt = [defaultColor];
@@ -476,7 +501,7 @@ function parseRichLine(lineStr, defaultColor) {
   let hl = 0, box = 0, s = 0, ds = 0;
   for (const p of (lineStr || "").split(reg)) {
     if (!p) continue;
-    if (p === "{c}") colSt.push(state.accentColor);
+    if (p === "{c}") colSt.push(accentColor || defaultColor);
     else if (p === "{/c}" || p === "{/}") { if (colSt.length > 1) colSt.pop(); }
     else if (/^\{#[0-9a-fA-F]{3,6}\}$/.test(p)) colSt.push(p.slice(1, -1));
     else if (p === "{big}") scSt.push(1.22);
@@ -496,14 +521,23 @@ function parseRichLine(lineStr, defaultColor) {
   return tokens;
 }
 
-function drawRichTitleLine(targetCtx, lineStr, align, topY, baseSize, defaultColor) {
+function drawRichLine(targetCtx, lineStr, opts) {
   const W = 1080;
-  const tokens = parseRichLine(lineStr, defaultColor);
-  const sp = Number(state.letterSpacing) || 0;
+  const align = opts.align || "center";
+  const baseSize = Number(opts.baseSize) || 88;
+  const defaultColor = opts.defaultColor || "#ffffff";
+  const accentColor = opts.accentColor || state.accentColor;
+  const hlColor = opts.hlColor || state.hlColor || "#f3c84b";
+  const fontFamily = opts.fontFamily || state.titleFont || "Pretendard";
+  const fontWeight = opts.fontWeight || state.titleWeight || "800";
+  const sp = Number(opts.letterSpacing) || 0;
+  const tokens = parseRichLine(lineStr, defaultColor, accentColor);
+
+  const fontStr = (sz) => `${fontWeight} ${sz}px "${fontFamily}", "Noto Sans KR", "Malgun Gothic", sans-serif`;
   let totalW = 0;
   const items = tokens.map((tk) => {
     const fSize = Math.round(baseSize * tk.scale);
-    targetCtx.font = getTitleFontStr(fSize);
+    targetCtx.font = fontStr(fSize);
     const tw = measureTextSp(targetCtx, tk.text, sp);
     const padX = tk.box ? Math.round(fSize * 0.22) : 0;
     const marginX = tk.box ? Math.round(fSize * 0.08) : 0;
@@ -512,16 +546,17 @@ function drawRichTitleLine(targetCtx, lineStr, align, topY, baseSize, defaultCol
     return { ...tk, fSize, tw, padX, marginX, itemW };
   });
 
-  let startX = (W - totalW) / 2;
-  if (align === "left") startX = 60;
-  else if (align === "right") startX = W - 60 - totalW;
+  const anchorX = opts.centerX !== undefined ? Number(opts.centerX) : W / 2;
+  let startX = anchorX - totalW / 2;
+  if (align === "left") startX = opts.centerX !== undefined ? anchorX - 380 : 60;
+  else if (align === "right") startX = opts.centerX !== undefined ? anchorX + 380 - totalW : W - 60 - totalW;
 
-  const baseY = topY + baseSize * 0.86;
+  const baseY = opts.topY + baseSize * 0.86;
   let curX = startX;
   items.forEach((m) => {
     if (m.hl) {
       targetCtx.save();
-      targetCtx.fillStyle = state.hlColor;
+      targetCtx.fillStyle = hlColor;
       targetCtx.globalAlpha = 0.88;
       const bh = Math.round(m.fSize * 0.28);
       roundRect(targetCtx, curX - 4, baseY - bh + 8, m.tw + 8, bh, 5);
@@ -530,7 +565,7 @@ function drawRichTitleLine(targetCtx, lineStr, align, topY, baseSize, defaultCol
     }
     if (m.box) {
       targetCtx.save();
-      const boxBg = m.color !== defaultColor ? m.color : state.hlColor;
+      const boxBg = m.color !== defaultColor ? m.color : hlColor;
       targetCtx.fillStyle = boxBg;
       const bh = Math.round(m.fSize * 1.0);
       roundRect(targetCtx, curX + m.marginX, baseY - bh + Math.round(m.fSize * 0.14), m.tw + m.padX * 2, bh, 10);
@@ -543,30 +578,30 @@ function drawRichTitleLine(targetCtx, lineStr, align, topY, baseSize, defaultCol
   curX = startX;
   items.forEach((m) => {
     const dx = curX + m.marginX + m.padX;
-    targetCtx.font = getTitleFontStr(m.fSize);
+    targetCtx.font = fontStr(m.fSize);
     targetCtx.textAlign = "left";
     targetCtx.textBaseline = "alphabetic";
-    const boxBg = m.color !== defaultColor ? m.color : state.hlColor;
+    const boxBg = m.color !== defaultColor ? m.color : hlColor;
     const fillCol = m.box ? (isLightColor(boxBg) ? "#0f172a" : "#ffffff") : m.color;
 
-    if (state.titleGlowOn && !m.box) {
+    if (opts.glowOn && !m.box) {
       targetCtx.save();
-      targetCtx.shadowColor = state.titleGlowColor || "#facc15";
-      targetCtx.shadowBlur = Number(state.titleGlowBlur) || 20;
+      targetCtx.shadowColor = opts.glowColor || "#facc15";
+      targetCtx.shadowBlur = Number(opts.glowBlur) || 20;
       targetCtx.fillStyle = fillCol;
       drawTextSp(targetCtx, m.text, dx, baseY, sp, "fill");
       targetCtx.restore();
     }
 
-    if (state.titleStrokeOn && !m.box) {
+    if (opts.strokeOn && !m.box) {
       targetCtx.save();
-      if (state.titleShadowOn) {
-        targetCtx.shadowColor = hexToRgba("#000000", Number(state.titleShadowAlpha) || 45);
-        targetCtx.shadowBlur = Number(state.titleShadowBlur) || 12;
+      if (opts.shadowOn) {
+        targetCtx.shadowColor = hexToRgba("#000000", Number(opts.shadowAlpha) || 45);
+        targetCtx.shadowBlur = Number(opts.shadowBlur) || 12;
         targetCtx.shadowOffsetY = 5;
       }
-      targetCtx.strokeStyle = state.titleStrokeColor || "#ffffff";
-      targetCtx.lineWidth = (Number(state.titleStrokeW) || 6) * 2;
+      targetCtx.strokeStyle = opts.strokeColor || "#ffffff";
+      targetCtx.lineWidth = (Number(opts.strokeW) || 5) * 2;
       targetCtx.lineJoin = "round";
       targetCtx.miterLimit = 2;
       drawTextSp(targetCtx, m.text, dx, baseY, sp, "stroke");
@@ -574,9 +609,9 @@ function drawRichTitleLine(targetCtx, lineStr, align, topY, baseSize, defaultCol
     }
 
     targetCtx.save();
-    if (state.titleShadowOn && (!state.titleStrokeOn || m.box)) {
-      targetCtx.shadowColor = hexToRgba("#000000", Number(state.titleShadowAlpha) || 55);
-      targetCtx.shadowBlur = Number(state.titleShadowBlur) || 14;
+    if (opts.shadowOn && (!opts.strokeOn || m.box)) {
+      targetCtx.shadowColor = hexToRgba("#000000", Number(opts.shadowAlpha) || 55);
+      targetCtx.shadowBlur = Number(opts.shadowBlur) || 14;
       targetCtx.shadowOffsetY = 5;
     }
     targetCtx.fillStyle = fillCol;
@@ -587,7 +622,7 @@ function drawRichTitleLine(targetCtx, lineStr, align, topY, baseSize, defaultCol
       targetCtx.save();
       targetCtx.strokeStyle = fillCol;
       targetCtx.lineCap = "round";
-      const sw = Number(state.strikeWidth) || 5;
+      const sw = Number(opts.strikeWidth) || 5;
       const midY = baseY - m.fSize * 0.34;
       if (m.dstrike) {
         const gap = Math.max(8, m.fSize * 0.085);
@@ -608,6 +643,30 @@ function drawRichTitleLine(targetCtx, lineStr, align, topY, baseSize, defaultCol
   });
 
   return { left: startX, width: totalW };
+}
+
+function drawRichTitleLine(targetCtx, lineStr, align, topY, baseSize, defaultColor) {
+  return drawRichLine(targetCtx, lineStr, {
+    align,
+    topY,
+    baseSize,
+    defaultColor,
+    accentColor: state.accentColor,
+    hlColor: state.hlColor,
+    fontFamily: state.titleFont || "Pretendard",
+    fontWeight: state.titleWeight || "800",
+    letterSpacing: state.letterSpacing,
+    strokeOn: state.titleStrokeOn,
+    strokeW: state.titleStrokeW,
+    strokeColor: state.titleStrokeColor,
+    shadowOn: state.titleShadowOn,
+    shadowBlur: state.titleShadowBlur,
+    shadowAlpha: state.titleShadowAlpha,
+    glowOn: state.titleGlowOn,
+    glowColor: state.titleGlowColor,
+    glowBlur: state.titleGlowBlur,
+    strikeWidth: state.strikeWidth,
+  });
 }
 
 function wrapKoreanLines(text, maxChars) {
@@ -815,29 +874,247 @@ function drawStaticOverlay(targetCtx, recordHits = false) {
   }
 }
 
-function drawOutroCanvas(targetCtx) {
+function drawCenterSnapGuides(targetCtx) {
+  if (!state.snapGuideOn || !draggingBox) return;
+  const W = 1080, H = 1920;
+  targetCtx.save();
+
+  // Subtle center target crosshair while dragging so user sees center immediately
+  targetCtx.strokeStyle = "rgba(34, 211, 238, 0.36)";
+  targetCtx.lineWidth = 2;
+  targetCtx.setLineDash([]);
+  targetCtx.beginPath();
+  targetCtx.moveTo(W / 2 - 40, H / 2); targetCtx.lineTo(W / 2 + 40, H / 2);
+  targetCtx.moveTo(W / 2, H / 2 - 40); targetCtx.lineTo(W / 2, H / 2 + 40);
+  targetCtx.stroke();
+
+  if (snapGuides.vx) {
+    targetCtx.strokeStyle = "#22d3ee";
+    targetCtx.setLineDash([12, 8]);
+    targetCtx.lineWidth = 3;
+    targetCtx.beginPath(); targetCtx.moveTo(W / 2, 0); targetCtx.lineTo(W / 2, H); targetCtx.stroke();
+  }
+  if (snapGuides.hy) {
+    const gy = Number(snapGuides.targetY) || H / 2;
+    targetCtx.strokeStyle = "#22d3ee";
+    targetCtx.setLineDash([12, 8]);
+    targetCtx.lineWidth = 3;
+    targetCtx.beginPath(); targetCtx.moveTo(0, gy); targetCtx.lineTo(W, gy); targetCtx.stroke();
+  }
+
+  targetCtx.setLineDash([]);
+  targetCtx.font = '800 22px "Pretendard", sans-serif';
+  targetCtx.textAlign = "center";
+  targetCtx.textBaseline = "middle";
+
+  if (snapGuides.vx && snapGuides.hy) {
+    const gy = Number(snapGuides.targetY) || H / 2;
+    targetCtx.fillStyle = "rgba(6, 182, 212, 0.28)";
+    targetCtx.beginPath(); targetCtx.arc(W / 2, gy, 24, 0, Math.PI * 2); targetCtx.fill();
+    targetCtx.strokeStyle = "#22d3ee"; targetCtx.lineWidth = 3;
+    targetCtx.beginPath(); targetCtx.arc(W / 2, gy, 12, 0, Math.PI * 2); targetCtx.stroke();
+    const label = gy === H / 2 ? "정중앙 ✚" : `${snapGuides.yLabel || "영역 중앙"} · 좌우 중앙`;
+    const bw = targetCtx.measureText(label).width + 30;
+    targetCtx.fillStyle = "#0891b2";
+    roundRect(targetCtx, W / 2 - bw / 2, Math.max(24, gy - 68), bw, 36, 999);
+    targetCtx.fill();
+    targetCtx.fillStyle = "#ffffff";
+    targetCtx.fillText(label, W / 2, Math.max(42, gy - 50));
+  } else if (snapGuides.vx) {
+    const bw = 118;
+    targetCtx.fillStyle = "#0891b2";
+    roundRect(targetCtx, W / 2 - bw / 2, 28, bw, 34, 999);
+    targetCtx.fill();
+    targetCtx.fillStyle = "#ffffff";
+    targetCtx.fillText("좌우 중앙", W / 2, 45);
+  } else if (snapGuides.hy) {
+    const gy = Number(snapGuides.targetY) || H / 2;
+    const lbl = snapGuides.yLabel || "상하 중앙";
+    const bw = targetCtx.measureText(lbl).width + 28;
+    targetCtx.fillStyle = "#0891b2";
+    roundRect(targetCtx, 28, gy - 17, bw, 34, 999);
+    targetCtx.fill();
+    targetCtx.fillStyle = "#ffffff";
+    targetCtx.fillText(lbl, 28 + bw / 2, gy);
+  }
+  targetCtx.restore();
+}
+
+function drawDragHighlight(targetCtx) {
+  const activeBox = draggingBox || hoveredBox;
+  if (!state.dragGuideOn || !activeBox) return;
+  targetCtx.save();
+  targetCtx.strokeStyle = "#38bdf8";
+  targetCtx.setLineDash([9, 6]);
+  targetCtx.lineWidth = 3;
+  targetCtx.strokeRect(activeBox.x, activeBox.y, activeBox.w, activeBox.h);
+  targetCtx.setLineDash([]);
+  targetCtx.font = '700 22px "Pretendard", sans-serif';
+  const lw = targetCtx.measureText(activeBox.label).width + 24;
+  const ly = Math.max(8, activeBox.y - 40);
+  targetCtx.fillStyle = "#0284c7";
+  roundRect(targetCtx, activeBox.x, ly, lw, 34, 7);
+  targetCtx.fill();
+  targetCtx.fillStyle = "#fff"; targetCtx.textAlign = "left"; targetCtx.textBaseline = "middle";
+  targetCtx.fillText(activeBox.label, activeBox.x + 12, ly + 17);
+  targetCtx.restore();
+}
+
+function drawOutroCanvas(targetCtx, recordHits = false) {
   const W = 1080, H = 1920;
   targetCtx.clearRect(0, 0, W, H);
-  targetCtx.fillStyle = state.outroBgColor || "#1e2d44";
-  targetCtx.fillRect(0, 0, W, H);
+  if (recordHits) hitBoxes = [];
 
-  const lines = (state.outroText || "").split("\n").filter((x) => x.trim() !== "");
-  const hasLogo = state.outroUseLogo && logoImg;
-  if (hasLogo) {
-    const maxDim = 260;
-    const scale = Math.min(maxDim / Math.max(1, logoImg.width), maxDim / Math.max(1, logoImg.height));
-    const lw = logoImg.width * scale;
-    const lh = logoImg.height * scale;
-    targetCtx.drawImage(logoImg, (W - lw) / 2, H / 2 - lh - 60, lw, lh);
-  }
-  if (lines.length) {
+  const oStyle = state.outroStyle || "solid";
+  const bg1 = state.outroBgColor || "#1e2d44";
+  const bg2 = state.outroBgColor2 || "#0f172a";
+  const acc = state.outroAccentColor || "#f3c84b";
+
+  // Background styles
+  if (oStyle === "gradient") {
+    const grad = targetCtx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, bg1);
+    grad.addColorStop(1, bg2);
+    targetCtx.fillStyle = grad;
+    targetCtx.fillRect(0, 0, W, H);
+    const rg = targetCtx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, 680);
+    rg.addColorStop(0, "rgba(255,255,255,0.10)");
+    rg.addColorStop(1, "rgba(255,255,255,0)");
+    targetCtx.fillStyle = rg;
+    targetCtx.fillRect(0, 0, W, H);
+  } else if (oStyle === "card") {
+    targetCtx.fillStyle = bg2;
+    targetCtx.fillRect(0, 0, W, H);
     targetCtx.save();
-    targetCtx.fillStyle = state.outroTextColor || "#ffffff";
-    targetCtx.font = `700 54px "${state.titleFont || "Pretendard"}", "Noto Sans KR", sans-serif`;
-    targetCtx.textAlign = "center"; targetCtx.textBaseline = "middle";
-    const startY = hasLogo ? H / 2 + 65 : H / 2 - ((lines.length - 1) * 78) / 2;
-    lines.forEach((ln, i) => targetCtx.fillText(ln.trim(), W / 2, startY + i * 78));
+    targetCtx.fillStyle = bg1;
+    targetCtx.shadowColor = "rgba(0,0,0,0.45)";
+    targetCtx.shadowBlur = 40;
+    roundRect(targetCtx, 88, 340, W - 176, H - 680, 42);
+    targetCtx.fill();
+    targetCtx.shadowColor = "transparent";
+    targetCtx.strokeStyle = hexToRgba(acc, 65);
+    targetCtx.lineWidth = 4;
+    roundRect(targetCtx, 88, 340, W - 176, H - 680, 42);
+    targetCtx.stroke();
     targetCtx.restore();
+  } else if (oStyle === "splitBand") {
+    targetCtx.fillStyle = bg1;
+    targetCtx.fillRect(0, 0, W, H);
+    targetCtx.fillStyle = bg2;
+    targetCtx.fillRect(0, 0, W, 330);
+    targetCtx.fillRect(0, H - 330, W, 330);
+    targetCtx.fillStyle = acc;
+    targetCtx.fillRect(0, 326, W, 8);
+    targetCtx.fillRect(0, H - 334, W, 8);
+  } else if (oStyle === "blurOverlay") {
+    // Semi-transparent scrim so blurred video shows beneath (in preview & FFmpeg!)
+    targetCtx.fillStyle = hexToRgba(bg2, 58);
+    targetCtx.fillRect(0, 0, W, H);
+  } else {
+    targetCtx.fillStyle = bg1;
+    targetCtx.fillRect(0, 0, W, H);
+  }
+
+  // Logo (freely positioned by center X/Y + size + opacity)
+  let logoBottomY = null;
+  if (state.outroUseLogo) {
+    const cx = Number(state.outroLogoX) || 540;
+    const cy = Number(state.outroLogoY) || 760;
+    const maxDim = Math.max(60, Math.min(520, Number(state.outroLogoSize) || 260));
+    const opacity = Math.max(0.1, Math.min(1.0, (Number(state.outroLogoOpacity) ?? 100) / 100));
+    let lw = maxDim, lh = Math.round(maxDim * 0.65);
+    if (logoImg) {
+      const scale = Math.min(maxDim / Math.max(1, logoImg.width), maxDim / Math.max(1, logoImg.height));
+      lw = logoImg.width * scale;
+      lh = logoImg.height * scale;
+      targetCtx.save();
+      targetCtx.globalAlpha = opacity;
+      targetCtx.drawImage(logoImg, cx - lw / 2, cy - lh / 2, lw, lh);
+      targetCtx.restore();
+      logoBottomY = cy + lh / 2;
+      if (recordHits) hitBoxes.push({ id: "outroLogo", label: "아웃트로 로고", x: cx - lw / 2 - 8, y: cy - lh / 2 - 8, w: lw + 16, h: lh + 16 });
+    } else if (recordHits) {
+      targetCtx.save();
+      targetCtx.strokeStyle = hexToRgba(acc, 80);
+      targetCtx.fillStyle = "rgba(255,255,255,0.08)";
+      targetCtx.setLineDash([10, 6]);
+      targetCtx.lineWidth = 3;
+      roundRect(targetCtx, cx - lw / 2, cy - lh / 2, lw, lh, 18);
+      targetCtx.fill(); targetCtx.stroke(); targetCtx.setLineDash([]);
+      targetCtx.fillStyle = "#e2e8f0";
+      targetCtx.font = '700 26px "Pretendard", sans-serif';
+      targetCtx.textAlign = "center"; targetCtx.textBaseline = "middle";
+      targetCtx.fillText("아웃트로 로고", cx, cy);
+      targetCtx.restore();
+      logoBottomY = cy + lh / 2;
+      hitBoxes.push({ id: "outroLogo", label: "아웃트로 로고", x: cx - lw / 2 - 8, y: cy - lh / 2 - 8, w: lw + 16, h: lh + 16 });
+    }
+  }
+
+  // Outro Rich Text (same inline tags & effects as mainTitle!)
+  const lines = (state.outroText || "").split("\n").filter((x) => x.trim() !== "");
+  const fSize = Number(state.outroTextSize) || 56;
+  const lineH = fSize * (Number(state.outroTextLineHeight) || 1.35);
+  const tx = Number(state.outroTextX) || 540;
+  const ty = Number(state.outroTextY) || 1090;
+  const totalTextH = lines.length * lineH;
+  const textTopY = ty - totalTextH / 2;
+
+  // Optional decorative accent divider
+  if (state.outroDividerOn && lines.length) {
+    const divY = logoBottomY !== null && logoBottomY < textTopY - 24
+      ? Math.round((logoBottomY + textTopY) / 2)
+      : Math.round(textTopY - 40);
+    targetCtx.save();
+    targetCtx.fillStyle = acc;
+    roundRect(targetCtx, tx - 90, divY - 3, 180, 6, 3);
+    targetCtx.fill();
+    targetCtx.restore();
+  }
+
+  if (lines.length) {
+    let minX = Infinity, maxX = -Infinity;
+    lines.forEach((ln, i) => {
+      const res = drawRichLine(targetCtx, ln, {
+        align: state.outroTextAlign || "center",
+        centerX: tx,
+        topY: textTopY + i * lineH,
+        baseSize: fSize,
+        defaultColor: state.outroTextColor || "#ffffff",
+        accentColor: acc,
+        hlColor: state.outroTextHlColor || acc,
+        fontFamily: state.outroTextFont || "Pretendard",
+        fontWeight: state.outroTextWeight || "700",
+        letterSpacing: state.outroTextLetterSpacing || 0,
+        strokeOn: state.outroTextStrokeOn,
+        strokeW: state.outroTextStrokeW || 4,
+        strokeColor: state.outroTextStrokeColor || "#0f172a",
+        shadowOn: state.outroTextShadowOn,
+        shadowBlur: 14,
+        shadowAlpha: 55,
+        glowOn: state.outroTextGlowOn,
+        glowColor: state.outroTextGlowColor || "#facc15",
+        glowBlur: 20,
+        strikeWidth: 4,
+      });
+      minX = Math.min(minX, res.left);
+      maxX = Math.max(maxX, res.left + res.width);
+    });
+    if (recordHits) {
+      hitBoxes.push({
+        id: "outroText",
+        label: "아웃트로 문구",
+        x: Math.max(8, minX - 20),
+        y: Math.max(8, textTopY - 12),
+        w: Math.min(W - 16, maxX - minX + 40),
+        h: totalTextH + 24,
+      });
+    }
+  }
+
+  if (recordHits) {
+    drawCenterSnapGuides(targetCtx);
+    drawDragHighlight(targetCtx);
   }
 }
 
@@ -855,7 +1132,7 @@ function getPreviewCaptionText() {
 function renderCanvas() {
   const W = 1080, H = 1920;
   if (showingOutroPreview) {
-    drawOutroCanvas(ctx);
+    drawOutroCanvas(ctx, true);
     return;
   }
 
@@ -918,35 +1195,11 @@ function renderCanvas() {
     }
   }
 
-  // Magnetic Center Snap Guide
-  if (state.snapGuideOn && snapGuides.vx) {
-    ctx.save();
-    ctx.strokeStyle = "#22d3ee";
-    ctx.setLineDash([12, 8]);
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
-    ctx.restore();
-  }
+  // Magnetic Center Snap Guides (horizontal + vertical + crosshair)
+  drawCenterSnapGuides(ctx);
 
   // Drag / Hover Highlight
-  const activeBox = draggingBox || hoveredBox;
-  if (state.dragGuideOn && activeBox) {
-    ctx.save();
-    ctx.strokeStyle = "#38bdf8";
-    ctx.setLineDash([9, 6]);
-    ctx.lineWidth = 3;
-    ctx.strokeRect(activeBox.x, activeBox.y, activeBox.w, activeBox.h);
-    ctx.setLineDash([]);
-    ctx.font = '700 22px "Pretendard", sans-serif';
-    const lw = ctx.measureText(activeBox.label).width + 24;
-    const ly = Math.max(8, activeBox.y - 40);
-    ctx.fillStyle = "#0284c7";
-    roundRect(ctx, activeBox.x, ly, lw, 34, 7);
-    ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    ctx.fillText(activeBox.label, activeBox.x + 12, ly + 17);
-    ctx.restore();
-  }
+  drawDragHighlight(ctx);
 
   // YouTube Shorts Safe Zone Guide (right buttons + bottom channel/title overlay)
   if (state.safeZoneOn) {
@@ -981,7 +1234,7 @@ function exportOverlayPngDataUrl() {
 function exportOutroPngDataUrl() {
   const off = document.createElement("canvas");
   off.width = 1080; off.height = 1920;
-  drawOutroCanvas(off.getContext("2d"));
+  drawOutroCanvas(off.getContext("2d"), false);
   return off.toDataURL("image/png");
 }
 
@@ -996,29 +1249,44 @@ function applyVideoStyle() {
   const filterStr = `brightness(${b.toFixed(2)}) contrast(${c.toFixed(2)}) saturate(${s.toFixed(2)})`;
 
   const layer = document.querySelector(".video-layer");
-  if (state.layout === "split") {
+  if (showingOutroPreview && state.outroStyle === "blurOverlay") {
+    layer.style.top = "0%";
+    layer.style.bottom = "0%";
+    videoBgEl.style.display = "none";
+    videoBgEl.pause();
+    videoEl.style.objectFit = "cover";
+    videoEl.style.objectPosition = `${panX}% ${panY}%`;
+    videoEl.style.transform = `scale(${zoom})`;
+    videoEl.style.filter = `blur(14px) brightness(${Math.max(0.55, b - 0.12).toFixed(2)}) saturate(0.86)`;
+  } else if (state.layout === "split") {
     const { topH, botH } = getSplitMetrics();
     layer.style.top = `${(topH / 1920) * 100}%`;
     layer.style.bottom = `${(botH / 1920) * 100}%`;
     videoBgEl.style.display = "none";
     videoBgEl.pause();
     videoEl.style.objectFit = "cover";
+    videoEl.style.objectPosition = `${panX}% ${panY}%`;
+    videoEl.style.transform = `scale(${zoom})`;
+    videoEl.style.filter = filterStr;
   } else if (state.layout === "blur") {
     layer.style.top = "0%";
     layer.style.bottom = "0%";
     videoBgEl.style.display = "block";
     videoBgEl.style.filter = `blur(${Math.round(Number(state.blurStrength || 24) * 0.5)}px) brightness(${Math.max(0.4, b - 0.12).toFixed(2)})`;
     videoEl.style.objectFit = "contain";
+    videoEl.style.objectPosition = `${panX}% ${panY}%`;
+    videoEl.style.transform = `scale(${zoom})`;
+    videoEl.style.filter = filterStr;
   } else {
     layer.style.top = "0%";
     layer.style.bottom = "0%";
     videoBgEl.style.display = "none";
     videoBgEl.pause();
     videoEl.style.objectFit = "cover";
+    videoEl.style.objectPosition = `${panX}% ${panY}%`;
+    videoEl.style.transform = `scale(${zoom})`;
+    videoEl.style.filter = filterStr;
   }
-  videoEl.style.objectPosition = `${panX}% ${panY}%`;
-  videoEl.style.transform = `scale(${zoom})`;
-  videoEl.style.filter = filterStr;
 
   document.getElementById("splitOpts").style.display = state.layout === "split" ? "flex" : "none";
   document.getElementById("blurStrengthWrap").style.display = state.layout === "blur" ? "flex" : "none";
@@ -1031,6 +1299,7 @@ function loadFontsAndRender() {
     Promise.all([
       document.fonts.load(`${state.titleWeight || "800"} 80px "${state.titleFont || "Pretendard"}"`),
       document.fonts.load(`700 48px "${state.capFont || "Malgun Gothic"}"`),
+      document.fonts.load(`${state.outroTextWeight || "700"} 56px "${state.outroTextFont || "Pretendard"}"`),
     ]).then(() => renderCanvas()).catch(() => renderCanvas());
   }
 }
@@ -1051,10 +1320,24 @@ function findHit(mx, my) {
   return null;
 }
 
-const TARGET_LABELS = { title: "타이틀", badge: "뱃지", caption: "자막", footer: "하단", logo: "로고" };
+const TARGET_LABELS = {
+  title: "타이틀", badge: "뱃지", caption: "자막", footer: "하단", logo: "로고",
+  outroLogo: "아웃트로 로고", outroText: "아웃트로 문구",
+};
+
+function _snapYCenter(centerY, allowSplit = true) {
+  const targets = [{ y: 960, label: "상하 중앙" }];
+  if (allowSplit && !showingOutroPreview && state.layout === "split") {
+    const { topH, winH } = getSplitMetrics();
+    targets.push({ y: Math.round(topH + winH / 2), label: "영상영역 중앙" });
+  }
+  for (const t of targets) {
+    if (Math.abs(centerY - t.y) < 18) return { snapped: true, y: t.y, delta: t.y - centerY, label: t.label };
+  }
+  return { snapped: false, y: centerY, delta: 0, label: "상하 중앙" };
+}
 
 function onPointerDown(e) {
-  if (showingOutroPreview) return;
   const pt = getCanvasPt(e);
   const hit = findHit(pt.x, pt.y);
   if (!hit) return;
@@ -1064,38 +1347,90 @@ function onPointerDown(e) {
   document.getElementById("nudgeTargetLabel").textContent = TARGET_LABELS[hit.id] || hit.id;
   dragStartMouse = pt;
   if (hit.id === "logo") dragStartVal = { x: Number(state.logoX), y: Number(state.logoY) };
-  else if (hit.id === "badge") dragStartVal = { x: Number(state.badgeX), y: Number(state.badgeY) };
-  else if (hit.id === "title") dragStartVal = { x: 0, y: Number(state.titleY) };
+  else if (hit.id === "badge") dragStartVal = { x: Math.round(hit.x + 6), y: Number(state.badgeY), w: hit.w - 12 };
+  else if (hit.id === "title") dragStartVal = { x: 0, y: Number(state.titleY), h: hit.h };
   else if (hit.id === "caption") dragStartVal = { x: 0, y: Number(state.capY) };
   else if (hit.id === "footer") dragStartVal = { x: 0, y: Number(state.footerY) };
+  else if (hit.id === "outroLogo") dragStartVal = { x: Number(state.outroLogoX), y: Number(state.outroLogoY) };
+  else if (hit.id === "outroText") dragStartVal = { x: Number(state.outroTextX), y: Number(state.outroTextY) };
   canvas.classList.add("dragging");
   document.getElementById("dragStatusText").textContent = `이동 중: ${hit.label}`;
 }
 
 function onPointerMove(e) {
-  if (showingOutroPreview) return;
   const pt = getCanvasPt(e);
   if (draggingBox) {
     if (e.cancelable) e.preventDefault();
     const dx = pt.x - dragStartMouse.x;
     const dy = pt.y - dragStartMouse.y;
-    snapGuides.vx = false;
+    snapGuides = { vx: false, hy: false, targetX: 540, targetY: 960, yLabel: "상하 중앙" };
+
     if (draggingBox.id === "logo") {
       let nx = Math.round(Math.max(0, Math.min(1000, dragStartVal.x + dx)));
+      let ny = Math.round(Math.max(0, Math.min(1820, dragStartVal.y + dy)));
       const lh = Number(state.logoSize) || 72;
       const lw = logoImg ? Math.round((logoImg.width / Math.max(1, logoImg.height)) * lh) : lh;
       if (state.snapGuideOn && Math.abs(nx + lw / 2 - 540) < 18) { nx = Math.round(540 - lw / 2); snapGuides.vx = true; }
+      if (state.snapGuideOn) {
+        const sy = _snapYCenter(ny + lh / 2, true);
+        if (sy.snapped) { ny = Math.round(sy.y - lh / 2); snapGuides.hy = true; snapGuides.targetY = sy.y; snapGuides.yLabel = sy.label; }
+      }
       state.logoX = nx;
-      state.logoY = Math.round(Math.max(0, Math.min(1820, dragStartVal.y + dy)));
+      state.logoY = ny;
     } else if (draggingBox.id === "badge") {
-      state.badgeX = Math.round(Math.max(20, Math.min(980, dragStartVal.x + dx)));
-      state.badgeY = Math.round(Math.max(50, Math.min(1700, dragStartVal.y + dy)));
+      let nx = Math.round(Math.max(20, Math.min(980, dragStartVal.x + dx)));
+      let ny = Math.round(Math.max(50, Math.min(1700, dragStartVal.y + dy)));
+      const bw = dragStartVal.w || 180;
+      if (Math.abs(dx) > 8 && state.badgeAlign !== "left") state.badgeAlign = "left";
+      if (state.snapGuideOn && Math.abs(nx + bw / 2 - 540) < 18) {
+        nx = Math.round(540 - bw / 2);
+        snapGuides.vx = true;
+      }
+      if (state.snapGuideOn) {
+        const sy = _snapYCenter(ny, true);
+        if (sy.snapped) { ny = Math.round(sy.y); snapGuides.hy = true; snapGuides.targetY = sy.y; snapGuides.yLabel = sy.label; }
+      }
+      state.badgeX = nx;
+      state.badgeY = ny;
     } else if (draggingBox.id === "title") {
-      state.titleY = Math.round(Math.max(30, Math.min(1650, dragStartVal.y + dy)));
+      let ny = Math.round(Math.max(30, Math.min(1650, dragStartVal.y + dy)));
+      const halfH = (dragStartVal.h || 120) / 2;
+      if (state.snapGuideOn) {
+        if ((state.titleAlign || "center") === "center") snapGuides.vx = true;
+        const sy = _snapYCenter(ny + halfH - 10, true);
+        if (sy.snapped) { ny = Math.round(sy.y - halfH + 10); snapGuides.hy = true; snapGuides.targetY = sy.y; snapGuides.yLabel = sy.label; }
+      }
+      state.titleY = ny;
     } else if (draggingBox.id === "caption") {
-      state.capY = Math.round(Math.max(180, Math.min(1840, dragStartVal.y + dy)));
+      let ny = Math.round(Math.max(180, Math.min(1840, dragStartVal.y + dy)));
+      if (state.snapGuideOn) {
+        snapGuides.vx = true;
+        const sy = _snapYCenter(ny, true);
+        if (sy.snapped) { ny = Math.round(sy.y); snapGuides.hy = true; snapGuides.targetY = sy.y; snapGuides.yLabel = sy.label; }
+      }
+      state.capY = ny;
     } else if (draggingBox.id === "footer") {
-      state.footerY = Math.round(Math.max(180, Math.min(1870, dragStartVal.y + dy)));
+      let ny = Math.round(Math.max(180, Math.min(1870, dragStartVal.y + dy)));
+      if (state.snapGuideOn) {
+        snapGuides.vx = true;
+        const sy = _snapYCenter(ny, true);
+        if (sy.snapped) { ny = Math.round(sy.y); snapGuides.hy = true; snapGuides.targetY = sy.y; snapGuides.yLabel = sy.label; }
+      }
+      state.footerY = ny;
+    } else if (draggingBox.id === "outroLogo") {
+      let nx = Math.round(Math.max(60, Math.min(1020, dragStartVal.x + dx)));
+      let ny = Math.round(Math.max(100, Math.min(1820, dragStartVal.y + dy)));
+      if (state.snapGuideOn && Math.abs(nx - 540) < 18) { nx = 540; snapGuides.vx = true; }
+      if (state.snapGuideOn && Math.abs(ny - 960) < 18) { ny = 960; snapGuides.hy = true; snapGuides.targetY = 960; snapGuides.yLabel = "상하 중앙"; }
+      state.outroLogoX = nx;
+      state.outroLogoY = ny;
+    } else if (draggingBox.id === "outroText") {
+      let nx = Math.round(Math.max(120, Math.min(960, dragStartVal.x + dx)));
+      let ny = Math.round(Math.max(120, Math.min(1820, dragStartVal.y + dy)));
+      if (state.snapGuideOn && Math.abs(nx - 540) < 18) { nx = 540; snapGuides.vx = true; }
+      if (state.snapGuideOn && Math.abs(ny - 960) < 18) { ny = 960; snapGuides.hy = true; snapGuides.targetY = 960; snapGuides.yLabel = "상하 중앙"; }
+      state.outroTextX = nx;
+      state.outroTextY = ny;
     }
     syncInputsFromState();
     renderCanvas();
@@ -1107,7 +1442,7 @@ function onPointerMove(e) {
       renderCanvas();
       document.getElementById("dragStatusText").textContent = hit
         ? `드래그 가능: ${hit.label} (클릭 후 이동)`
-        : "캔버스 요소를 드래그해 이동하세요 · Space 재생/정지";
+        : (showingOutroPreview ? "아웃트로 로고·문구를 마우스로 드래그해 배치하세요" : "캔버스 요소를 드래그해 이동하세요 · Space 재생/정지");
     }
   }
 }
@@ -1115,7 +1450,7 @@ function onPointerMove(e) {
 function onPointerUp() {
   if (!draggingBox) return;
   draggingBox = null;
-  snapGuides.vx = false;
+  snapGuides = { vx: false, hy: false, targetX: 540, targetY: 960, yLabel: "상하 중앙" };
   canvas.classList.remove("dragging");
   saveDraftState();
   commitHistory();
@@ -1139,14 +1474,21 @@ const VALUE_IDS = [
   "videoZoom", "videoPanX", "videoPanY", "videoBrightness", "videoContrast", "videoSaturation",
   "vignetteColor", "vigTop", "vigBottom", "frameColor", "frameAlpha",
   "footerY", "footerSize", "footerColor", "logoX", "logoY", "logoSize", "logoOpacity",
-  "bgmFile", "bgmVolume", "bgmFadeIn", "fadeOutSec", "outroDuration", "outroBgColor", "outroTextColor", "outroText",
+  "bgmFile", "bgmVolume", "bgmFadeIn", "fadeOutSec",
+  "outroStyle", "outroTransition", "outroDuration", "outroBgColor", "outroBgColor2", "outroAccentColor",
+  "outroLogoX", "outroLogoY", "outroLogoSize", "outroLogoOpacity",
+  "outroText", "outroTextFont", "outroTextWeight", "outroTextSize", "outroTextLineHeight", "outroTextLetterSpacing",
+  "outroTextAlign", "outroTextColor", "outroTextHlColor", "outroTextX", "outroTextY",
+  "outroTextStrokeW", "outroTextStrokeColor", "outroTextGlowColor",
 ];
 
 const CHECK_IDS = [
   "badgeOn", "titleOn", "titleStrokeOn", "titleShadowOn", "titleGlowOn",
   "capOn", "capBold", "capItalic",
   "splitTextureOn", "splitDividerOn", "vignetteOn", "frameOn", "footerOn", "logoOn",
-  "bgmDucking", "voiceLoudnorm", "fadeOut", "outroEnabled", "outroUseLogo",
+  "bgmDucking", "voiceLoudnorm", "fadeOut",
+  "outroEnabled", "outroUseLogo", "outroDividerOn",
+  "outroTextStrokeOn", "outroTextShadowOn", "outroTextGlowOn",
   "thumbCleanNoSub", "safeZoneOn", "dragGuideOn", "snapGuideOn",
 ];
 
@@ -1159,7 +1501,9 @@ const HINT_SUFFIX = {
   videoZoom: "%", videoPanX: "%", videoPanY: "%", videoBrightness: "", videoContrast: "", videoSaturation: "",
   vigTop: "%", vigBottom: "%", frameAlpha: "%",
   footerY: "", footerSize: "", logoX: "", logoY: "", logoSize: "", logoOpacity: "%",
-  bgmVolume: "%", bgmFadeIn: "s", fadeOutSec: "s", outroDuration: "s",
+  bgmVolume: "%", bgmFadeIn: "s", fadeOutSec: "s",
+  outroDuration: "s", outroLogoX: "", outroLogoY: "", outroLogoSize: "", outroLogoOpacity: "%",
+  outroTextSize: "", outroTextLineHeight: "", outroTextLetterSpacing: "", outroTextX: "", outroTextY: "", outroTextStrokeW: "",
 };
 
 function syncInputsFromState() {
@@ -1176,6 +1520,8 @@ function syncInputsFromState() {
     if (sp && state[k] !== undefined) sp.textContent = state[k] + HINT_SUFFIX[k];
   });
   document.getElementById("accentDotPreview").style.background = state.accentColor || "#e89238";
+  const oDot = document.getElementById("outroAccentDotPreview");
+  if (oDot) oDot.style.background = state.outroAccentColor || "#f3c84b";
   document.getElementById("startFmt").textContent = fmtTime(state.clipStart);
   document.getElementById("endFmt").textContent = fmtTime(state.clipEnd);
   const dur = Math.max(0, Number(state.clipEnd) - Number(state.clipStart));
@@ -1183,6 +1529,11 @@ function syncInputsFromState() {
   document.querySelectorAll(".p-btn[data-preset]").forEach((b) => {
     b.classList.toggle("active", b.dataset.preset === state.activePreset);
   });
+  const oBtn = document.getElementById("outroPreviewBtn");
+  if (oBtn) {
+    oBtn.classList.toggle("outro-preview-active", showingOutroPreview);
+    oBtn.textContent = showingOutroPreview ? "본문 화면 보기" : "아웃트로 미리보기 · 드래그 편집";
+  }
   updateBgmMetaBox();
 }
 
@@ -1194,11 +1545,11 @@ function bindControls() {
       state[id] = (el.type === "range" || el.type === "number") ? Number(el.value) : el.value;
       if (id === "clipStart" && videoEl.src) seekToSec(state.clipStart);
       if (id === "bgmFile" || id === "bgmVolume") updateBgmAudioSource();
-      if (["layout", "blurStrength", "splitTopPct", "splitBottomPct", "videoZoom", "videoPanX", "videoPanY", "videoBrightness", "videoContrast", "videoSaturation", "subBgMode"].includes(id)) {
+      if (["layout", "blurStrength", "splitTopPct", "splitBottomPct", "videoZoom", "videoPanX", "videoPanY", "videoBrightness", "videoContrast", "videoSaturation", "subBgMode", "outroStyle"].includes(id)) {
         applyVideoStyle();
       }
       syncInputsFromState();
-      if (["titleFont", "titleWeight", "capFont"].includes(id)) loadFontsAndRender();
+      if (["titleFont", "titleWeight", "capFont", "outroTextFont", "outroTextWeight"].includes(id)) loadFontsAndRender();
       else renderCanvas();
       saveDraftState();
       if (el.tagName === "SELECT") commitHistory();
@@ -1282,7 +1633,7 @@ function bindControls() {
     showToast("프리셋을 삭제했습니다.");
   };
 
-  // Inline Rich Text Toolbar
+  // Inline Rich Text Toolbar (Main Title)
   document.querySelectorAll(".it-btn[data-wrap]").forEach((btn) => {
     btn.onclick = () => {
       const [o, c] = btn.dataset.wrap.split("|");
@@ -1299,7 +1650,24 @@ function bindControls() {
     renderCanvas(); saveDraftState(); commitHistory();
   };
 
-  // Nudge Pad
+  // Inline Rich Text Toolbar (Outro Text)
+  document.querySelectorAll(".it-btn[data-outro-wrap]").forEach((btn) => {
+    btn.onclick = () => {
+      const [o, c] = btn.dataset.outroWrap.split("|");
+      wrapOutroText(o, c);
+    };
+  });
+  document.getElementById("applyOutroCustomColorBtn")?.addEventListener("click", () => {
+    wrapOutroText(`{${document.getElementById("customOutroInlineColor").value}}`, "{/}");
+  });
+  document.getElementById("stripOutroTagsBtn")?.addEventListener("click", () => {
+    const ta = document.getElementById("outroText");
+    ta.value = ta.value.replace(/\{(\/?(c|big|sm|hl|box|ds|s)?|#[0-9a-fA-F]{3,6})\}/g, "");
+    state.outroText = ta.value;
+    renderCanvas(); saveDraftState(); commitHistory();
+  });
+
+  // Nudge Pad (supports main elements + outro elements!)
   document.querySelectorAll(".nudge-btn").forEach((btn) => {
     btn.onclick = () => {
       const [dx, dy] = btn.dataset.nudge.split(",").map(Number);
@@ -1308,6 +1676,13 @@ function bindControls() {
       else if (selectedTargetId === "caption") state.capY += dy * nudgeStep;
       else if (selectedTargetId === "footer") state.footerY += dy * nudgeStep;
       else if (selectedTargetId === "logo") { state.logoX += dx * nudgeStep; state.logoY += dy * nudgeStep; }
+      else if (selectedTargetId === "outroLogo") {
+        state.outroLogoX = Math.max(60, Math.min(1020, Number(state.outroLogoX) + dx * nudgeStep));
+        state.outroLogoY = Math.max(100, Math.min(1820, Number(state.outroLogoY) + dy * nudgeStep));
+      } else if (selectedTargetId === "outroText") {
+        state.outroTextX = Math.max(120, Math.min(960, Number(state.outroTextX) + dx * nudgeStep));
+        state.outroTextY = Math.max(120, Math.min(1820, Number(state.outroTextY) + dy * nudgeStep));
+      }
       syncInputsFromState(); renderCanvas(); saveDraftState(); scheduleHistory(250);
     };
   });
@@ -1389,6 +1764,39 @@ function wrapMainTitle(openTag, closeTag) {
   }
   state.mainTitle = ta.value;
   renderCanvas(); saveDraftState(); commitHistory();
+}
+
+function wrapOutroText(openTag, closeTag) {
+  const ta = document.getElementById("outroText");
+  if (!ta) return;
+  const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
+  if (s === e) {
+    ta.value = v.slice(0, s) + openTag + "강조" + closeTag + v.slice(e);
+    ta.focus(); ta.setSelectionRange(s + openTag.length, s + openTag.length + 2);
+  } else {
+    ta.value = v.slice(0, s) + openTag + v.slice(s, e) + closeTag + v.slice(e);
+    ta.focus(); ta.setSelectionRange(s, e + openTag.length + closeTag.length);
+  }
+  state.outroText = ta.value;
+  renderCanvas(); saveDraftState(); commitHistory();
+}
+
+function centerOutroTarget(kind) {
+  if (kind === "logo") {
+    state.outroLogoX = 540;
+    state.outroLogoY = state.outroText.trim() ? 760 : 960;
+    selectedTargetId = "outroLogo";
+  } else {
+    state.outroTextX = 540;
+    state.outroTextY = state.outroUseLogo ? 1090 : 960;
+    selectedTargetId = "outroText";
+  }
+  document.getElementById("nudgeTargetLabel").textContent = TARGET_LABELS[selectedTargetId] || selectedTargetId;
+  syncInputsFromState();
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+  showToast(kind === "logo" ? "아웃트로 로고를 중앙으로 맞췄습니다." : "아웃트로 문구를 중앙으로 맞췄습니다.");
 }
 
 function applySubPosPreset(preset) {
@@ -1486,8 +1894,16 @@ function pausePreviewPlay() {
 
 function toggleOutroPreview() {
   showingOutroPreview = !showingOutroPreview;
-  if (showingOutroPreview) pausePreviewPlay();
-  document.getElementById("outroPreviewBtn").textContent = showingOutroPreview ? "본문 화면 보기" : "아웃트로 미리보기";
+  if (showingOutroPreview) {
+    pausePreviewPlay();
+    showToast("아웃트로 미리보기 중 — 캔버스에서 로고와 문구를 직접 드래그하세요!");
+  }
+  const btn = document.getElementById("outroPreviewBtn");
+  if (btn) {
+    btn.classList.toggle("outro-preview-active", showingOutroPreview);
+    btn.textContent = showingOutroPreview ? "본문 화면 보기" : "아웃트로 미리보기 · 드래그 편집";
+  }
+  applyVideoStyle();
   renderCanvas();
 }
 
@@ -1572,17 +1988,70 @@ function pollProgress(taskId, ui, onDone, onError) {
   }, 800);
 }
 
+function updateEncoderDiagHint(encoders, diags, recommended) {
+  const hint = document.getElementById("encoderDiagHint");
+  if (!hint) return;
+  const hw = (encoders || []).filter((e) => e.id !== "cpu");
+  if (hw.length > 0) {
+    const label = hw.map((e) => e.label).join(", ");
+    hint.textContent = `✓ 하드웨어 가속 활성: ${label}`;
+    hint.className = "val-hint diag-hint ok";
+    return;
+  }
+  const nvReason = diags && diags.nvenc ? String(diags.nvenc) : "";
+  if (nvReason && nvReason !== "FFmpeg 빌드에 미포함") {
+    hint.textContent = `CPU 모드 사용 중 · NVIDIA 감지 참고: ${nvReason}`;
+  } else {
+    hint.textContent = "CPU(libx264) 모드로 동작 중 · NVIDIA/Intel/AMD GPU가 있다면 드라이버 업데이트 후 [↻ GPU 재조회]를 눌러보세요.";
+  }
+  hint.className = "val-hint diag-hint";
+}
+
+async function refreshEncoders() {
+  const btn = document.getElementById("refreshGpuBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "조회 중..."; }
+  try {
+    const res = await fetch("/api/encoders/refresh", { method: "POST" }).then((r) => r.json());
+    const encSel = document.getElementById("encoder");
+    const prevVal = encSel.value;
+    encSel.innerHTML = '<option value="auto">자동 감지 (추천)</option>';
+    (res.encoders || []).forEach((e) => {
+      const opt = document.createElement("option");
+      opt.value = e.id; opt.textContent = e.label;
+      encSel.appendChild(opt);
+    });
+    if ([...encSel.options].some((o) => o.value === prevVal)) encSel.value = prevVal;
+    updateEncoderDiagHint(res.encoders, res.encoder_diagnostics, res.recommended);
+    const recLbl = (res.encoders || []).find((e) => e.id === res.recommended)?.label || "CPU";
+    showToast(`렌더링 장치 재조회 완료: ${recLbl}`);
+  } catch {
+    showToast("GPU 재조회에 실패했습니다.", true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "↻ GPU 재조회"; }
+  }
+}
+
 // ---------- API Loaders ----------
 async function loadSystemInfo() {
   try {
     const sys = await fetch("/api/system-info").then((r) => r.json());
+    if (sys.app_version) {
+      const vt = document.getElementById("appVersionTag");
+      if (vt) vt.textContent = `v${sys.app_version}`;
+      const ub = document.getElementById("updCurrentVerBadge");
+      if (ub) ub.textContent = `현재 v${sys.app_version}`;
+    }
     const encSel = document.getElementById("encoder");
+    const prevEnc = encSel.value;
     encSel.innerHTML = '<option value="auto">자동 감지 (추천)</option>';
     sys.encoders.forEach((e) => {
       const opt = document.createElement("option");
       opt.value = e.id; opt.textContent = e.label;
       encSel.appendChild(opt);
     });
+    if ([...encSel.options].some((o) => o.value === prevEnc)) encSel.value = prevEnc;
+    updateEncoderDiagHint(sys.encoders, sys.encoder_diagnostics, sys.recommended);
+
     const qSel = document.getElementById("quality");
     qSel.innerHTML = "";
     sys.qualities.forEach((q) => {
@@ -1624,6 +2093,8 @@ async function loadBgmList() {
   try {
     const res = await fetch("/api/bgm-list").then((r) => r.json());
     bgmTracks = res.tracks || [];
+    const lbl = document.getElementById("bgmCountLabel");
+    if (lbl) lbl.textContent = `저작권 프리 ${bgmTracks.filter((x) => x.builtin).length || bgmTracks.length}곡`;
     const sel = document.getElementById("bgmFile");
     const prev = state.bgmFile || "";
     sel.innerHTML = '<option value="">배경음악 없음</option>';
@@ -2126,6 +2597,8 @@ async function renderVideo() {
         fade_out_sec: Number(state.fadeOutSec),
         outro_enabled: !!state.outroEnabled,
         outro_duration: Number(state.outroDuration),
+        outro_style: state.outroStyle || "solid",
+        outro_transition: state.outroTransition || "fade",
         thumb_time_sec: thumbTimeSec,
         thumb_clean_no_sub: !!state.thumbCleanNoSub,
         subtitles: currentSubs,
@@ -2375,6 +2848,125 @@ async function openAppFolder(folder) {
   if (!r.ok) showToast(r.path, true);
 }
 
+// ---------- In-App Program Updater ----------
+async function openUpdateTab() {
+  await openSettingsModal();
+  document.querySelectorAll(".modal-tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.mtab === "mtab-update"));
+  document.querySelectorAll(".modal-tab-pane").forEach((p) => p.classList.toggle("active", p.id === "mtab-update"));
+  if (!latestUpdateInfo) checkAppUpdate(false);
+}
+
+async function checkAppUpdate(silent = false) {
+  const btn = document.getElementById("updCheckBtn");
+  const statusBox = document.getElementById("updStatusBox");
+  const installBtn = document.getElementById("updInstallBtn");
+  const notesCard = document.getElementById("updNotesCard");
+  const notesBox = document.getElementById("updNotesBox");
+  const notesTitle = document.getElementById("updNotesTitle");
+  const relLink = document.getElementById("updReleaseLink");
+  const topBtn = document.getElementById("updateBtn");
+
+  if (!silent && btn) { btn.disabled = true; btn.textContent = "확인 중..."; }
+  if (!silent && statusBox) statusBox.textContent = "공식 GitHub Releases에서 최신 버전을 확인하는 중...";
+
+  try {
+    const res = await fetch("/api/update/check").then((r) => r.json());
+    latestUpdateInfo = res;
+    if (res.current_version) {
+      const ub = document.getElementById("updCurrentVerBadge");
+      if (ub) ub.textContent = `현재 v${res.current_version}`;
+    }
+    if (relLink && res.release_url) relLink.href = res.release_url;
+
+    if (res.update_available) {
+      if (topBtn) {
+        topBtn.classList.add("has-update");
+        topBtn.textContent = `🔄 v${res.latest_version} 업데이트`;
+      }
+      if (statusBox) {
+        const sizeInfo = res.asset_size_mb ? ` (${res.asset_size_mb} MB)` : "";
+        const assetInfo = res.asset_name ? ` · 설치 파일: ${escapeHtml(res.asset_name)}${sizeInfo}` : "";
+        statusBox.innerHTML = `<strong style="color:#6ee7b7;">🎉 새 버전 v${escapeHtml(res.latest_version)} 출시!</strong>${assetInfo}`;
+      }
+      if (installBtn) {
+        if (res.asset_url && res.asset_name) {
+          installBtn.style.display = "inline-flex";
+          installBtn.disabled = false;
+          installBtn.textContent = res.platform === "Darwin" ? "⬇ DMG 자동 다운로드 및 열기" : "⬇ 자동 다운로드 및 설치";
+        } else {
+          installBtn.style.display = "none";
+        }
+      }
+      if (notesCard && notesBox && res.release_notes) {
+        notesCard.style.display = "flex";
+        if (notesTitle) notesTitle.textContent = `v${res.latest_version} 변경 사항`;
+        notesBox.textContent = res.release_notes;
+      }
+      if (!silent) showToast(`새 버전 v${res.latest_version}을 사용할 수 있습니다!`);
+    } else {
+      if (topBtn) {
+        topBtn.classList.remove("has-update");
+        topBtn.textContent = "🔄 업데이트";
+      }
+      if (installBtn) installBtn.style.display = "none";
+      if (statusBox) {
+        statusBox.innerHTML = res.ok
+          ? `<span style="color:#6ee7b7;">✓ ${escapeHtml(res.message || "최신 버전을 사용 중입니다.")}</span>`
+          : `<span style="color:#fbbf24;">${escapeHtml(res.message || "업데이트 확인 실패")}</span>`;
+      }
+      if (notesCard) notesCard.style.display = "none";
+      if (!silent && res.ok) showToast("현재 최신 버전을 사용 중입니다!");
+    }
+  } catch {
+    if (!silent && statusBox) statusBox.textContent = "업데이트 확인 요청에 실패했습니다 (인터넷 연결을 확인해 주세요).";
+  } finally {
+    if (!silent && btn) { btn.disabled = false; btn.textContent = "🔍 지금 업데이트 확인"; }
+  }
+}
+
+async function installAppUpdate() {
+  if (!latestUpdateInfo || !latestUpdateInfo.asset_url || !latestUpdateInfo.asset_name) {
+    return showToast("자동 설치 가능한 파일이 없습니다. GitHub 릴리즈 페이지를 열어주세요.", true);
+  }
+  const btn = document.getElementById("updInstallBtn");
+  const box = document.getElementById("updateProg");
+  btn.disabled = true;
+  box.style.display = "block";
+  document.getElementById("updStage").textContent = "다운로드 준비";
+  document.getElementById("updPct").textContent = "2%";
+  document.getElementById("updFill").style.width = "2%";
+  document.getElementById("updMsg").textContent = `${latestUpdateInfo.asset_name} 연결 중...`;
+
+  try {
+    const res = await fetch("/api/update/install", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        asset_url: latestUpdateInfo.asset_url,
+        asset_name: latestUpdateInfo.asset_name,
+      }),
+    }).then((r) => r.json());
+    pollProgress(
+      res.task_id,
+      { stage: "updStage", pct: "updPct", fill: "updFill", msg: "updMsg" },
+      (data) => {
+        btn.disabled = false;
+        showToast(data?.message || "업데이트 파일 준비 완료!");
+        const sb = document.getElementById("updStatusBox");
+        if (sb && data?.message) sb.innerHTML = `<strong style="color:#6ee7b7;">${escapeHtml(data.message)}</strong>`;
+      },
+      (err) => {
+        btn.disabled = false;
+        document.getElementById("updMsg").textContent = "오류: " + err;
+        showToast("업데이트 다운로드 실패: " + err, true);
+      },
+    );
+  } catch (err) {
+    btn.disabled = false;
+    showToast("업데이트 요청 실패: " + err.message, true);
+  }
+}
+
 // ---------- Init ----------
 async function init() {
   bindControls();
@@ -2397,6 +2989,9 @@ async function init() {
   syncInputsFromState();
   updateBgmAudioSource();
   loadFontsAndRender();
+
+  // Quietly check GitHub Releases for newer version without blocking startup
+  setTimeout(() => checkAppUpdate(true), 1500);
 }
 
 init();

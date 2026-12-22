@@ -118,7 +118,7 @@ def _run_smoke_test() -> int:
     checks = {
         "static_index": static_ok,
         "bgm_count": len(bgm_files),
-        "bgm_ok": len(bgm_files) >= 6,
+        "bgm_ok": len(bgm_files) >= 12,
         "ffmpeg_available": bool(engines["ffmpeg"]["available"]),
         "ffprobe_available": bool(engines["ffprobe"]["available"]),
         "yt_dlp_available": bool(engines["yt_dlp"]["available"]),

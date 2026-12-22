@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>설교 숏츠 스튜디오 v4</title>
+  <title>설교 숏츠 스튜디오 v4.1</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232e4a72'/%3E%3Crect x='27' y='12' width='10' height='40' rx='2' fill='%23f3c84b'/%3E%3Crect x='17' y='22' width='30' height='9' rx='2' fill='%23f3c84b'/%3E%3C/svg%3E" />
   <!-- 상업적 무료 웹폰트 (Google Fonts OFL) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,7 +17,7 @@
   <!-- ================= 좌측 통합 설정 사이드바 ================= -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h1>✝ 설교 숏츠 스튜디오 <span class="ver-tag">v4</span></h1>
+      <h1>✝ 설교 숏츠 스튜디오 <span class="ver-tag" id="appVersionTag">v4.1.0</span></h1>
       <span class="badge-spec">1080×1920 WYSIWYG</span>
     </div>
 
@@ -626,17 +626,17 @@
       </div>
 
       <!-- ===================================================== -->
-      <!-- TAB 5: 저작권 프리 BGM 6곡 · 아웃트로 · 썸네일 · 출력 -->
+      <!-- TAB 5: 저작권 프리 BGM 12곡 · 아웃트로 · 썸네일 · 출력 -->
       <!-- ===================================================== -->
       <div id="tab-audio" class="tab-pane">
         <div class="card">
           <div class="card-title">
-            <span>🎵 배경음악(BGM) · 기본 저작권 프리 워십 6곡 내장</span>
+            <span>🎵 배경음악(BGM) · <span id="bgmCountLabel">저작권 프리 12곡</span> 내장</span>
             <button class="btn btn-xs" type="button" onclick="document.getElementById('bgmUpload').click()">+ 내 BGM</button>
             <input type="file" id="bgmUpload" accept=".mp3,.wav,.m4a,.ogg" style="display:none;" onchange="uploadBgmFile(this)" />
           </div>
           <div class="field-group">
-            <label>배경음악 선택</label>
+            <label>배경음악 선택 (피아노 · 국악풍 · 월드합창 · 어쿠스틱 · 오르간 · 로파이 · 오케스트라)</label>
             <select id="bgmFile"><option value="">배경음악 없음</option></select>
           </div>
           <div id="bgmMetaBox" class="bgm-card-info" style="display:none;"></div>
@@ -668,26 +668,191 @@
 
         <div class="card">
           <div class="card-title">
-            <span>🏁 마무리 화면 (아웃트로 · 단일 패스 결합)</span>
+            <span>🏁 마무리 화면 (아웃트로 스튜디오 · 드래그 편집)</span>
             <label class="chk"><input type="checkbox" id="outroEnabled" /> 사용</label>
           </div>
           <div id="outroOpts" style="display:flex; flex-direction:column; gap:8px;">
-            <div class="row-3">
+            <div class="row-2">
+              <div class="field-group">
+                <label>아웃트로 스타일</label>
+                <select id="outroStyle">
+                  <option value="solid">단색 클래식</option>
+                  <option value="gradient">딥 그라데이션</option>
+                  <option value="card">중앙 액자 카드</option>
+                  <option value="splitBand">상하 밴드 강조</option>
+                  <option value="blurOverlay">영상 마지막 프레임 블러 오버레이</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label>전환 효과 (FFmpeg)</label>
+                <select id="outroTransition">
+                  <option value="fade">클래식 페이드</option>
+                  <option value="crossfade">부드러운 크로스페이드</option>
+                  <option value="slideup">아래서 위로 슬라이드</option>
+                  <option value="wiperight">오른쪽 와이프</option>
+                  <option value="zoomin">부드러운 줌인</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row-4">
               <div class="field-group">
                 <label>길이 <span class="val-hint" id="outroDurationVal">2.5s</span></label>
-                <input type="range" id="outroDuration" min="1.5" max="5.0" step="0.5" value="2.5" />
+                <input type="range" id="outroDuration" min="1.5" max="6.0" step="0.5" value="2.5" />
               </div>
-              <div class="field-group"><label>배경색</label><input type="color" id="outroBgColor" value="#1e2d44" /></div>
-              <div class="field-group"><label>글자색</label><input type="color" id="outroTextColor" value="#ffffff" /></div>
+              <div class="field-group"><label>배경색 1</label><input type="color" id="outroBgColor" value="#1e2d44" /></div>
+              <div class="field-group"><label>배경색 2</label><input type="color" id="outroBgColor2" value="#0f172a" /></div>
+              <div class="field-group"><label>강조/선 색</label><input type="color" id="outroAccentColor" value="#f3c84b" /></div>
             </div>
+
+            <div class="flex-row" style="justify-content:space-between;">
+              <label class="chk"><input type="checkbox" id="outroDividerOn" checked /> 장식 구분선 표시</label>
+              <button class="btn btn-sm" type="button" id="outroPreviewBtn" onclick="toggleOutroPreview()">아웃트로 미리보기 · 드래그 편집</button>
+            </div>
+
+            <details class="sub-acc">
+              <summary><span>⛪ 아웃트로 로고 위치·크기·투명도</span></summary>
+              <div class="acc-body" style="display:flex; flex-direction:column; gap:7px;">
+                <div class="flex-row" style="justify-content:space-between;">
+                  <label class="chk"><input type="checkbox" id="outroUseLogo" checked /> 선택된 교회 로고 포함</label>
+                  <button class="btn btn-xs" type="button" onclick="centerOutroTarget('logo')">로고 정중앙</button>
+                </div>
+                <div class="row-2">
+                  <div class="field-group">
+                    <label>로고 X (중심) <span class="val-hint" id="outroLogoXVal">540</span></label>
+                    <input type="range" id="outroLogoX" min="60" max="1020" value="540" />
+                  </div>
+                  <div class="field-group">
+                    <label>로고 Y (중심) <span class="val-hint" id="outroLogoYVal">760</span></label>
+                    <input type="range" id="outroLogoY" min="100" max="1820" value="760" />
+                  </div>
+                </div>
+                <div class="row-2">
+                  <div class="field-group">
+                    <label>로고 크기 <span class="val-hint" id="outroLogoSizeVal">260</span></label>
+                    <input type="range" id="outroLogoSize" min="60" max="520" value="260" />
+                  </div>
+                  <div class="field-group">
+                    <label>로고 투명도 <span class="val-hint" id="outroLogoOpacityVal">100%</span></label>
+                    <input type="range" id="outroLogoOpacity" min="10" max="100" value="100" />
+                  </div>
+                </div>
+              </div>
+            </details>
+
             <div class="field-group">
-              <label>마무리 문구 (Enter 줄바꿈)</label>
-              <textarea id="outroText" rows="2" placeholder="함께 예배드립니다&#10;주님의 이름으로 축복합니다"></textarea>
+              <label>마무리 문구 (Enter 줄바꿈 · 글자 드래그 후 부분 강조)</label>
+              <textarea id="outroText" rows="2" placeholder="함께 예배드립니다&#10;{c}주님의 이름으로 축복합니다{/c}"></textarea>
             </div>
-            <div class="flex-row">
-              <label class="chk"><input type="checkbox" id="outroUseLogo" checked /> 선택된 교회 로고 포함</label>
-              <button class="btn btn-sm" type="button" id="outroPreviewBtn" onclick="toggleOutroPreview()">아웃트로 미리보기</button>
+            <div class="inline-toolbar">
+              <button class="it-btn" type="button" data-outro-wrap="{c}|{/c}"><span class="it-dot" id="outroAccentDotPreview" style="background:#f3c84b;"></span>강조색</button>
+              <button class="it-btn" type="button" data-outro-wrap="{#facc15}|{/}"><span class="it-dot" style="background:#facc15;"></span>노랑</button>
+              <button class="it-btn" type="button" data-outro-wrap="{#93c5fd}|{/}"><span class="it-dot" style="background:#93c5fd;"></span>하늘</button>
+              <button class="it-btn" type="button" data-outro-wrap="{#f87171}|{/}"><span class="it-dot" style="background:#f87171;"></span>빨강</button>
+              <span style="display:inline-flex; align-items:center; gap:2px;">
+                <input type="color" id="customOutroInlineColor" class="it-color-pick" value="#f3c84b" />
+                <button class="it-btn" type="button" id="applyOutroCustomColorBtn">색적용</button>
+              </span>
+              <button class="it-btn" type="button" data-outro-wrap="{big}|{/big}">크게+</button>
+              <button class="it-btn" type="button" data-outro-wrap="{sm}|{/sm}">작게-</button>
+              <button class="it-btn" type="button" data-outro-wrap="{hl}|{/hl}">형광펜</button>
+              <button class="it-btn" type="button" data-outro-wrap="{box}|{/box}">박스</button>
+              <button class="it-btn" type="button" data-outro-wrap="{s}|{/s}"><s>취소선</s></button>
+              <button class="it-btn" type="button" data-outro-wrap="{ds}|{/ds}"><s>이중선</s></button>
+              <button class="it-btn btn-danger" type="button" id="stripOutroTagsBtn">서식지우기</button>
             </div>
+
+            <details class="sub-acc">
+              <summary><span>✍ 아웃트로 문구 서체·위치·효과 상세</span></summary>
+              <div class="acc-body" style="display:flex; flex-direction:column; gap:7px;">
+                <div class="row-2">
+                  <div class="field-group">
+                    <label>서체 (14종 무료 OFL)</label>
+                    <select id="outroTextFont">
+                      <optgroup label="현대적·선명한 고딕">
+                        <option value="Pretendard">프리텐다드 (Pretendard)</option>
+                        <option value="Paperlogy">페이퍼로지 (Paperlogy)</option>
+                        <option value="GmarketSans">지마켓 산스 (Gmarket Sans)</option>
+                        <option value="SUITE">스위트 (SUITE)</option>
+                        <option value="Noto Sans KR">본고딕 (Noto Sans KR)</option>
+                      </optgroup>
+                      <optgroup label="임팩트·강렬한 제목용">
+                        <option value="Black Han Sans">검은고딕 (Black Han Sans)</option>
+                        <option value="Do Hyeon">배민 도현체 (Do Hyeon)</option>
+                        <option value="Jua">배민 주아체 (Jua)</option>
+                        <option value="Bagel Fat One">베이글팻원 (Bagel Fat One)</option>
+                      </optgroup>
+                      <optgroup label="명조·감성 서체">
+                        <option value="Noto Serif KR">본명조 (Noto Serif KR)</option>
+                        <option value="MaruBuri">네이버 마루부리 (MaruBuri)</option>
+                        <option value="Gowun Batang">고운바탕 (Gowun Batang)</option>
+                        <option value="Song Myung">송명체 (Song Myung)</option>
+                        <option value="East Sea Dokdo">독도체 (East Sea Dokdo)</option>
+                      </optgroup>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label>굵기</label>
+                    <select id="outroTextWeight">
+                      <option value="900">900 (초굵게)</option>
+                      <option value="800">800 (굵게)</option>
+                      <option value="700" selected>700 (볼드)</option>
+                      <option value="500">500 (미디엄)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row-3">
+                  <div class="field-group">
+                    <label>크기 <span class="val-hint" id="outroTextSizeVal">56</span></label>
+                    <input type="range" id="outroTextSize" min="28" max="128" value="56" />
+                  </div>
+                  <div class="field-group">
+                    <label>행간 <span class="val-hint" id="outroTextLineHeightVal">1.35</span></label>
+                    <input type="range" id="outroTextLineHeight" min="1.0" max="2.0" step="0.05" value="1.35" />
+                  </div>
+                  <div class="field-group">
+                    <label>자간 <span class="val-hint" id="outroTextLetterSpacingVal">0</span></label>
+                    <input type="range" id="outroTextLetterSpacing" min="-8" max="14" value="0" />
+                  </div>
+                </div>
+                <div class="row-3">
+                  <div class="field-group"><label>글자색</label><input type="color" id="outroTextColor" value="#ffffff" /></div>
+                  <div class="field-group"><label>형광/박스</label><input type="color" id="outroTextHlColor" value="#f3c84b" /></div>
+                  <div class="field-group">
+                    <label>정렬</label>
+                    <select id="outroTextAlign">
+                      <option value="center" selected>가운데</option>
+                      <option value="left">왼쪽</option>
+                      <option value="right">오른쪽</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row-2">
+                  <div class="field-group">
+                    <label>문구 X (중심) <span class="val-hint" id="outroTextXVal">540</span></label>
+                    <input type="range" id="outroTextX" min="120" max="960" value="540" />
+                  </div>
+                  <div class="field-group">
+                    <label>문구 Y (중심) <span class="val-hint" id="outroTextYVal">1090</span></label>
+                    <input type="range" id="outroTextY" min="120" max="1820" value="1090" />
+                  </div>
+                </div>
+                <div class="flex-row" style="justify-content:space-between;">
+                  <div class="flex-row">
+                    <label class="chk"><input type="checkbox" id="outroTextStrokeOn" /> 외곽선</label>
+                    <input type="color" id="outroTextStrokeColor" value="#0f172a" style="width:32px; height:24px;" />
+                    <label class="chk"><input type="checkbox" id="outroTextShadowOn" checked /> 그림자</label>
+                    <label class="chk"><input type="checkbox" id="outroTextGlowOn" /> 글로우</label>
+                    <input type="color" id="outroTextGlowColor" value="#facc15" style="width:32px; height:24px;" />
+                  </div>
+                  <button class="btn btn-xs" type="button" onclick="centerOutroTarget('text')">문구 정중앙</button>
+                </div>
+                <div class="field-group">
+                  <label>외곽선 두께 <span class="val-hint" id="outroTextStrokeWVal">4</span></label>
+                  <input type="range" id="outroTextStrokeW" min="1" max="14" value="4" />
+                </div>
+              </div>
+            </details>
           </div>
         </div>
 
@@ -699,10 +864,13 @@
               <select id="quality"></select>
             </div>
             <div class="field-group">
-              <label>렌더링 장치 (실측 감지)</label>
+              <label>렌더링 장치 (실측 감지)
+                <button class="btn btn-xs" type="button" id="refreshGpuBtn" onclick="refreshEncoders()" style="padding:1px 6px; font-size:10px;">↻ GPU 재조회</button>
+              </label>
               <select id="encoder"><option value="auto">자동 감지 (추천)</option></select>
             </div>
           </div>
+          <div id="encoderDiagHint" class="val-hint diag-hint"></div>
           <div class="flex-row">
             <button class="btn btn-sm" type="button" onclick="captureThumbTime()">📸 현재 재생 시점 썸네일로 지정</button>
             <span id="thumbTimeInfo" class="val-hint">기본 (1.5초)</span>
@@ -732,6 +900,7 @@
         <span class="job-pill" id="currentJobTitle">불러온 설교 없음</span>
       </div>
       <div class="topbar-actions">
+        <button class="btn btn-sm btn-warn-dot" type="button" id="updateBtn" onclick="openUpdateTab()">🔄 업데이트</button>
         <button class="btn btn-sm btn-warn-dot" type="button" id="openSettingsBtn" onclick="openSettingsModal()">⚙ API 키·엔진 설정</button>
         <button class="btn btn-sm btn-emerald" type="button" onclick="openLibraryModal()">📁 보관함</button>
         <button class="btn btn-sm" type="button" onclick="exportSettingsJson()">백업</button>
@@ -802,6 +971,7 @@
       <div class="modal-tabs">
         <button class="modal-tab-btn active" type="button" data-mtab="mtab-keys">1. API 키 설정 (쉬운 안내)</button>
         <button class="modal-tab-btn" type="button" data-mtab="mtab-engines">2. 필수 엔진 · 폰트 · 폴더</button>
+        <button class="modal-tab-btn" type="button" data-mtab="mtab-update">3. 프로그램 업데이트</button>
       </div>
       <div class="modal-body">
         <!-- Tab 1: API Keys -->
@@ -920,6 +1090,36 @@
               <button class="btn btn-sm" type="button" onclick="openAppFolder('logos')">⛪ 로고 폴더 열기</button>
               <button class="btn btn-sm" type="button" onclick="openAppFolder('outputs')">🎬 완성 숏츠 폴더 열기</button>
             </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: In-App Program Update -->
+        <div id="mtab-update" class="modal-tab-pane">
+          <div class="card">
+            <div class="card-title">
+              <span>🔄 설교 숏츠 스튜디오 업데이트 확인</span>
+              <span class="ver-tag" id="updCurrentVerBadge">현재 v4.1.0</span>
+            </div>
+            <div id="updStatusBox" style="font-size:12.5px; color:#e2e8f0; line-height:1.5;">
+              [지금 업데이트 확인]을 누르면 공식 GitHub Releases에서 최신 버전을 조회합니다.
+            </div>
+            <div class="flex-row" style="flex-wrap:wrap;">
+              <button class="btn btn-sm" type="button" id="updCheckBtn" onclick="checkAppUpdate(false)">🔍 지금 업데이트 확인</button>
+              <button class="btn btn-sm btn-emerald" type="button" id="updInstallBtn" style="display:none;" onclick="installAppUpdate()">⬇ 자동 다운로드 및 설치</button>
+              <a class="btn btn-sm" id="updReleaseLink" href="https://github.com/Roy-Chuu/sermon-shorts-studio/releases" target="_blank" rel="noopener">GitHub 릴리즈 열기 ↗</a>
+            </div>
+            <div id="updateProg" class="prog-box">
+              <div class="prog-head"><span id="updStage">다운로드 중...</span><span id="updPct">0%</span></div>
+              <div class="prog-track"><div id="updFill" class="prog-fill"></div></div>
+              <div class="prog-meta"><span id="updMsg"></span><span></span></div>
+            </div>
+          </div>
+          <div class="card" id="updNotesCard" style="display:none;">
+            <div class="card-title"><span id="updNotesTitle">변경 사항</span></div>
+            <div id="updNotesBox" class="release-notes-box"></div>
+          </div>
+          <div class="hint-box">
+            업데이트를 설치해도 <strong>API 키 · 교회 로고 · 추가한 BGM · 제작한 숏츠 영상</strong>은 별도 데이터 폴더에 안전하게 보존됩니다.
           </div>
         </div>
       </div>

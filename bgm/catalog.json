@@ -58,5 +58,65 @@
     "duration_sec": 108.2,
     "description": "부드러운 일렉트릭 피아노와 나일론 기타 하모닉스가 어우러진 모던 워십 언더스코어",
     "license": "Original AI/Procedural Composition (Copyright-Free)"
+  },
+  {
+    "filename": "07_산사의_새벽_국악풍.mp3",
+    "title": "산사의 새벽 (국악풍 묵상)",
+    "mood": "국악풍 · 고요한 묵상 · 한국적 정서",
+    "bpm": 62,
+    "key": "D 평조 (5음계)",
+    "duration_sec": 107.6,
+    "description": "가야금 느낌의 뜯는 현 선율과 대금풍 피리, 절제된 장구가 어우러진 한국적 새벽 묵상곡",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
+  },
+  {
+    "filename": "08_온_열방의_찬양_아프리칸합창.mp3",
+    "title": "온 열방의 찬양 (바바예투 스타일)",
+    "mood": "월드 오케스트라 · 웅장한 합창 · 선교/비전",
+    "bpm": 112,
+    "key": "D Major",
+    "duration_sec": 107.7,
+    "description": "아프리칸 마림바·콩가 리듬 위에 장엄한 합창과 호른, 스트링이 비상하는 월드 찬양 언더스코어",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
+  },
+  {
+    "filename": "09_고요한_호숫가_어쿠스틱기타.mp3",
+    "title": "고요한 호숫가 어쿠스틱 기타",
+    "mood": "어쿠스틱 포크 · 따뜻한 간증 · 위로",
+    "bpm": 72,
+    "key": "G Major",
+    "duration_sec": 115.9,
+    "description": "핑거스타일 나일론 기타 아르페지오와 맑은 플루트 선율이 포근하게 감싸는 어쿠스틱 언더스코어",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
+  },
+  {
+    "filename": "10_은혜의_성가대_오르간합창.mp3",
+    "title": "은혜의 성가대 오르간 & 합창",
+    "mood": "전통 예배 · 경건한 성가 · 축도",
+    "bpm": 60,
+    "key": "F Major",
+    "duration_sec": 113.6,
+    "description": "예배당 파이프 오르간 화성 위에 경건한 성가대 합창과 현악이 장엄하게 울리는 전통 예배곡",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
+  },
+  {
+    "filename": "11_따뜻한_다락방_로파이묵상.mp3",
+    "title": "따뜻한 다락방 로파이(Lo-Fi) 묵상",
+    "mood": "로파이 · 청년부/QT · 감성 일상",
+    "bpm": 76,
+    "key": "Eb Major",
+    "duration_sec": 110.2,
+    "description": "스윙감 있는 로즈 EP 9화음과 비브라폰, 잔잔한 림샷 비트가 어우러진 청년부·QT용 감성 로파이",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
+  },
+  {
+    "filename": "12_승리의_행진_오케스트라.mp3",
+    "title": "승리의 행진 시네마틱 오케스트라",
+    "mood": "시네마틱 · 결단 · 부흥/도전",
+    "bpm": 84,
+    "key": "C Major",
+    "duration_sec": 112.7,
+    "description": "오케스트라 하프와 스트링, 프렌치 호른, 팀파니가 점층적으로 고조되는 힘 있는 결단·비전 BGM",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
   }
 ]

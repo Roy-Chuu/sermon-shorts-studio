@@ -58,7 +58,7 @@ jobs:
             $sys = Invoke-RestMethod -Uri "http://127.0.0.1:18765/api/system-info" -TimeoutSec 5
             if (-not $sys.engines.ffmpeg.available) { throw "Bundled FFmpeg not detected" }
             $bgm = Invoke-RestMethod -Uri "http://127.0.0.1:18765/api/bgm-list" -TimeoutSec 5
-            if ($bgm.tracks.Count -lt 6) { throw "Expected >= 6 BGM tracks, got $($bgm.tracks.Count)" }
+            if ($bgm.tracks.Count -lt 12) { throw "Expected >= 12 BGM tracks, got $($bgm.tracks.Count)" }
             Write-Host "Windows live HTTP smoke check PASSED ($($bgm.tracks.Count) BGM tracks)"
           } finally {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
@@ -78,7 +78,7 @@ jobs:
           }
           & $iscc "scripts\installer_win.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $out = "release\SermonShortsStudio_v4.0.1_Windows_Setup.exe"
+          $out = "release\SermonShortsStudio_v4.1.0_Windows_Setup.exe"
           if (-not (Test-Path $out)) { throw "Installer not found at $out" }
           Get-Item $out | Format-List Name, Length
       - uses: actions/upload-artifact@v4
@@ -103,7 +103,7 @@ jobs:
           python-version: "3.12"
       - name: Build macOS DMG (${{ matrix.arch_label }})
         env:
-          APP_VERSION: "4.0.1"
+          APP_VERSION: "4.1.0"
           ARCH_LABEL: ${{ matrix.arch_label }}
         run: |
           chmod +x scripts/build_mac.sh
@@ -126,30 +126,35 @@ jobs:
       - name: Write Korean release notes
         run: |
           cat > release_notes.md <<'EOF'
-          ## 설교 숏츠 스튜디오 v4.0.1 설치 파일 배포
+          ## 설교 숏츠 스튜디오 v4.1.0 설치 파일 배포
 
           파이썬이나 터미널 설치 없이 **바로 설치하고 실행**할 수 있는 올인원 패키지입니다.
-          **FFmpeg · FFprobe · yt-dlp · Deno · Pretendard 한글 폰트 · 저작권 프리 워십 BGM 6곡**이 모두 미리 내장되어 있습니다.
+          **FFmpeg · FFprobe · yt-dlp · Deno · Pretendard 한글 폰트 · 저작권 프리 다양한 장르 BGM 12곡**이 모두 기본 내장되어 있습니다.
 
-          ### 🆕 v4.0.1 변경 사항
-          - **Gemini 503 서버 혼잡 자동 재시도 · 예비 모델 자동 전환**: `gemini-3.5-flash-lite`가 일시 과부하(`503 UNAVAILABLE`)이거나 호출 한도(`429`)에 걸릴 때 자동으로 재시도하고 `gemini-3.6-flash` · `gemini-3.8-flash` · `gemini-2.5-flash` · `gemini-2.5-flash-lite`로 전환합니다.
-          - **중단 시 이어서 분석**: 재시도할 때 이미 다운로드한 영상·추출된 음성·완료된 STT 구간(`stt_cache.json`)을 자동 재사용합니다.
-          - **진행률 및 안내 개선**: 오류 발생 시 진행률이 `0%`로 초기화되지 않으며, 한국어로 조치 방법을 안내합니다.
+          ### 🆕 v4.1.0 주요 개선 사항
+          - **Windows NVIDIA GPU (`h264_nvenc`) 감지 버그 수정**: 기존 128×128 프로브가 NVENC 최소 너비(145px) 미만으로 실패하던 원인을 해결해 **640×360 실측 프로브**로 교체하고, **[↻ GPU 재조회]** 버튼 및 진단 안내 메시지를 추가했습니다.
+          - **상하·좌우 중앙 자석 스냅 가이드 & 정중앙 크로스헤어**: 모든 드래그 요소(로고·뱃지·타이틀·자막·하단·아웃트로)를 드래그할 때 좌우(`540`)·상하(`960` 및 3단 분할 영상영역 중앙)에 가이드선과 `정중앙 ✚` 배지가 표시됩니다.
+          - **아웃트로 스튜디오 전면 개편**:
+            - 5가지 스타일(`단색 클래식`, `딥 그라데이션`, `중앙 액자 카드`, `상하 밴드 강조`, `영상 마지막 프레임 블러 오버레이`)
+            - 5가지 FFmpeg 전환 효과(`페이드`, `크로스페이드`, `슬라이드 업`, `와이프`, `줌인`)
+            - 아웃트로 **로고 위치·크기·투명도** 및 **문구 서체·크기·행간·자간·위치·외곽선/그림자/글로우·부분강조 툴바(`{c}`, `{#색상}`, `{big}`, `{sm}`, `{hl}`, `{box}`, `{s}`, `{ds}`)** 완벽 지원 + 캔버스 직접 드래그 편집
+          - **저작권 프리 내장 BGM 6곡 → 12곡 대폭 확대**: 국악풍 묵상(`산사의 새벽`), 바바예투 스타일 월드 합창(`온 열방의 찬양`), 어쿠스틱 핑거스타일 기타, 파이프 오르간&합창, 로파이(Lo-Fi) EP, 시네마틱 오케스트라까지 총 12곡 내장 (기존 v4.0.x에서 업그레이드 시에도 `catalog.json` 자동 병합)
+          - **프로그램 내 자동 업데이트 확인 및 다운로드**: 상단 **[🔄 업데이트]** 버튼 및 **[⚙ 설정 → 3. 프로그램 업데이트]**에서 최신 릴리즈를 확인하고 Windows `.exe` / macOS `.dmg`를 바로 내려받아 설치할 수 있습니다.
 
           ### ⬇️ 내 컴퓨터에 맞는 파일 받기
 
           | 운영체제 | 파일명 | 대상 기기 |
           | --- | --- | --- |
-          | **Windows** | `SermonShortsStudio_v4.0.1_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
-          | **macOS (최신 맥)** | `SermonShortsStudio_v4.0.1_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
-          | **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.0.1_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
+          | **Windows** | `SermonShortsStudio_v4.1.0_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
+          | **macOS (최신 맥)** | `SermonShortsStudio_v4.1.0_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
+          | **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.1.0_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
 
           > **내 Mac 확인법**: 화면 왼쪽 위 ** → 이 Mac에 관하여**에서 **칩(Apple M1/M2/M3/M4)**이면 `AppleSilicon_arm64.dmg`, **프로세서(Intel)**이면 `Intel_x86_64.dmg`를 받으세요.
 
           ---
 
           ### 🪟 Windows 처음 실행 안내
-          1. `SermonShortsStudio_v4.0.1_Windows_Setup.exe`를 실행해 설치합니다.
+          1. `SermonShortsStudio_v4.1.0_Windows_Setup.exe`를 실행해 설치합니다.
           2. 파란색 **"Windows의 PC 보호"**(SmartScreen) 창이 뜨면 **추가 정보 → 실행**을 클릭하세요. (개인 무료 배포 프로그램이라 유료 코드 서명이 없어 최초 1회 표시됩니다.)
 
           ### 🍎 macOS 처음 실행 안내 (Sequoia / 26 포함)
@@ -168,14 +173,14 @@ jobs:
 
           ### ✨ 주요 기능
           - **8종 기본 프리셋**: 기본값 `3단 분할 클린 헤더` 포함, 문구·자막 유지한 채 디자인만 즉시 전환
-          - **Canvas WYSIWYG 다크 스튜디오**: 14종 무료 한글 웹폰트, 부분 강조 태그 툴바, 요소 직접 드래그·스냅, 안전영역 가이드, `Ctrl+Z`/`Ctrl+Y` 실행취소
-          - **저작권 프리 워십 BGM 6곡 기본 내장**: 설교 음성 대역(2.2kHz) 공간 확보 마스터링, 단독 미리듣기, 자동 볼륨 추천, 덕킹
+          - **Canvas WYSIWYG 다크 스튜디오**: 14종 무료 한글 웹폰트, 부분 강조 태그 툴바, 요소 직접 드래그·상하/좌우 중앙 스냅, 안전영역 가이드, `Ctrl+Z`/`Ctrl+Y` 실행취소
+          - **저작권 프리 다양한 장르 BGM 12곡 기본 내장**: 설교 음성 대역(2.2kHz) 공간 확보 마스터링, 단독 미리듣기, 자동 볼륨 추천, 덕킹
           - **라이선스**: 본 앱은 MIT 라이선스이며, 내장된 오픈소스(FFmpeg, yt-dlp, Deno, Pretendard) 고지는 저장소의 `THIRD_PARTY_LICENSES.md`를 참고하세요.
           EOF
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "설교 숏츠 스튜디오 v4.0.1 (Windows .exe / macOS .dmg)"
+          name: "설교 숏츠 스튜디오 v4.1.0 (Windows .exe / macOS .dmg)"
           body_path: release_notes.md
           files: |
             artifacts/windows-installer/*.exe

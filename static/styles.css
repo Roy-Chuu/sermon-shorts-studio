@@ -741,6 +741,44 @@ details.sub-acc[open] summary {
 }
 .toast.show { opacity: 1; transform: translateY(0); }
 
+.btn-warn-dot.has-update::after {
+  content: "";
+  position: absolute;
+  top: -3px; right: -3px;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 2px #0d1424;
+  animation: pulseDot 1.6s infinite;
+}
+
+.diag-hint {
+  margin-top: 3px;
+  line-height: 1.4;
+  color: #fbbf24;
+  min-height: 14px;
+}
+.diag-hint.ok { color: #6ee7b7; }
+
+.outro-preview-active {
+  background: #0284c7 !important;
+  border-color: #38bdf8 !important;
+  color: #fff !important;
+}
+
+.release-notes-box {
+  background: #0a0f1d;
+  border: 1px solid #2e3d59;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #cbd5e1;
+  white-space: pre-wrap;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
 @media (max-width: 1060px) {
   body { flex-direction: column; height: auto; overflow: auto; }
   .sidebar { width: 100%; min-width: 0; height: auto; border-right: none; border-bottom: 1px solid var(--ui-border); }

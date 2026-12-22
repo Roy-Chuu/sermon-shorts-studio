@@ -24,7 +24,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 from pydantic import BaseModel
 
@@ -49,29 +49,44 @@ ENCODER_LABELS = {
 }
 
 _DETECTED_ENCODERS: Optional[List[str]] = None
+_ENCODER_DIAGNOSTICS: Dict[str, str] = {}
 _ENC_LOCK = threading.Lock()
 
 
-def _probe_single_encoder(ffmpeg_bin: str, codec: str) -> bool:
-    """Actually run a tiny 1-frame encode to prove the hardware encoder works on this PC."""
+def _probe_single_encoder(ffmpeg_bin: str, codec: str) -> Tuple[bool, str]:
+    """Run a 640x360 encode probe (above NVENC 145px min width) and return (ok, reason)."""
     try:
         proc = subprocess.run(
             [
                 ffmpeg_bin, "-hide_banner", "-loglevel", "error",
-                "-f", "lavfi", "-i", "color=c=black:s=128x128:d=0.1",
+                "-f", "lavfi", "-i", "color=c=black:s=640x360:r=30:d=0.2",
                 "-frames:v", "1", "-c:v", codec, "-pix_fmt", "yuv420p",
                 "-f", "null", os.devnull,
             ],
-            capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=8,
+            capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=12,
             **subprocess_kwargs(),
         )
-        return proc.returncode == 0
-    except Exception:
-        return False
+        if proc.returncode == 0:
+            return True, "OK"
+        err_lines = [ln.strip() for ln in (proc.stderr or "").splitlines() if ln.strip()]
+        ignored = ("nothing was written into output file", "conversion failed", "error opening output")
+        meaningful = [ln for ln in err_lines if not any(tok in ln.lower() for tok in ignored)]
+        reason = (meaningful[0] if meaningful else (err_lines[0] if err_lines else f"exit code {proc.returncode}"))[:200]
+        lower_err = (proc.stderr or "").lower()
+        if "nvenc api version" in lower_err or "minimum required nvidia driver" in lower_err:
+            reason = f"NVIDIA 그래픽 드라이버 업데이트 필요: {reason}"
+        return False, reason
+    except Exception as exc:
+        return False, str(exc)[:200]
+
+
+def get_hw_encoder_diagnostics() -> Dict[str, str]:
+    with _ENC_LOCK:
+        return dict(_ENCODER_DIAGNOSTICS)
 
 
 def detect_hw_encoders(force_refresh: bool = False) -> List[str]:
-    global _DETECTED_ENCODERS
+    global _DETECTED_ENCODERS, _ENCODER_DIAGNOSTICS
     with _ENC_LOCK:
         if _DETECTED_ENCODERS is not None and not force_refresh:
             return list(_DETECTED_ENCODERS)
@@ -82,6 +97,7 @@ def detect_hw_encoders(force_refresh: bool = False) -> List[str]:
             candidates.insert(0, ("videotoolbox", "h264_videotoolbox"))
 
         working: List[str] = []
+        diags: Dict[str, str] = {}
         try:
             listed = subprocess.run(
                 [ffmpeg_bin, "-hide_banner", "-encoders"],
@@ -92,11 +108,20 @@ def detect_hw_encoders(force_refresh: bool = False) -> List[str]:
             listed = ""
 
         for key, codec in candidates:
-            if codec in listed and _probe_single_encoder(ffmpeg_bin, codec):
+            if codec not in listed:
+                diags[key] = "FFmpeg 빌드에 미포함"
+                continue
+            ok, reason = _probe_single_encoder(ffmpeg_bin, codec)
+            if ok:
                 working.append(key)
+                diags[key] = "사용 가능"
+            else:
+                diags[key] = reason
 
         working.append("cpu")
+        diags["cpu"] = "사용 가능 (기본 소프트웨어 인코딩)"
         _DETECTED_ENCODERS = working
+        _ENCODER_DIAGNOSTICS = diags
         return list(working)
 
 
@@ -285,6 +310,8 @@ class RenderRequest(BaseModel):
     # Outro
     outro_enabled: bool = False
     outro_duration: float = 2.5
+    outro_style: str = "solid"           # solid | gradient | card | splitBand | blurOverlay
+    outro_transition: str = "fade"       # fade | crossfade | slideup | wiperight | zoomin
     # Custom thumbnail
     thumb_time_sec: Optional[float] = None  # relative to clip start
     thumb_clean_no_sub: bool = False
@@ -570,6 +597,11 @@ def render_short_video(
         has_overlay = _decode_data_url_png(req.overlay_png, overlay_path)
         has_outro_png = bool(req.outro_enabled and _decode_data_url_png(req.outro_png, outro_png_path))
         actual_outro_dur = outro_dur if has_outro_png else 0.0
+        o_style = req.outro_style if req.outro_style in {"solid", "gradient", "card", "splitBand", "blurOverlay"} else "solid"
+        o_trans = req.outro_transition if req.outro_transition in {"fade", "crossfade", "slideup", "wiperight", "zoomin"} else "fade"
+        use_xfade = bool(has_outro_png and o_trans != "fade")
+        xfade_d = round(min(0.65, actual_outro_dur * 0.35, duration * 0.25), 2) if use_xfade else 0.0
+        outro_in_dur = round(actual_outro_dur + xfade_d, 2)
         total_dur = round(duration + actual_outro_dur, 2)
 
         build_caption_ass(req, ass_path, include_fallback_chrome=not has_overlay)
@@ -598,7 +630,7 @@ def render_short_video(
             next_idx += 1
 
         if has_outro_png:
-            base_cmd += ["-loop", "1", "-t", f"{actual_outro_dur:.2f}", "-r", "30", "-i", str(outro_png_path)]
+            base_cmd += ["-loop", "1", "-t", f"{outro_in_dur:.2f}", "-r", "30", "-i", str(outro_png_path)]
             outro_idx = next_idx
             next_idx += 1
 
@@ -675,19 +707,51 @@ def render_short_video(
 
         v_fade_str = ""
         fade_sec = min(max(float(req.fade_out_sec), 0.3), min(4.0, duration / 2.0)) if req.fade_out else 0.0
-        if req.fade_out and fade_sec > 0:
+        apply_main_vfade = req.fade_out and fade_sec > 0 and (
+            not has_outro_png or (o_trans == "fade" and o_style != "blurOverlay")
+        )
+        if apply_main_vfade:
             v_fade_str = f",fade=t=out:st={max(0.0, duration - fade_sec):.2f}:d={fade_sec:.2f}"
 
         v_chain += f";{cur_v}{ass_expr}{v_fade_str},fps=30,format=yuv420p,setsar=1[v_main]"
 
-        # Single-pass Outro Concat (eliminates mux mismatch & freeze bugs!)
+        # Single-pass Outro Composite & Transition (matched 1/90000 timebase avoids xfade mismatch)
         if outro_idx is not None:
-            ofade = min(0.55, actual_outro_dur / 3.0)
-            v_chain += (
-                f";[{outro_idx}:v]scale=1080:1920,format=yuv420p,fps=30,setsar=1,"
-                f"fade=t=in:st=0:d={ofade:.2f},fade=t=out:st={max(0.0, actual_outro_dur - ofade):.2f}:d={ofade:.2f}[v_outro];"
-                f"[v_main][v_outro]concat=n=2:v=1:a=0[vout]"
-            )
+            if o_style == "blurOverlay":
+                v_chain += (
+                    f";[v_main]tpad=stop_mode=clone:stop_duration={outro_in_dur + 1.0:.2f},split=2[vm_a][vm_b];"
+                    f"[vm_a]trim=0:{duration:.2f},setpts=PTS-STARTPTS,fps=30,settb=1/90000,format=yuv420p,setsar=1[v_main_ready];"
+                    f"[vm_b]trim=start={max(0.0, duration - 0.04):.2f}:duration={outro_in_dur:.2f},setpts=PTS-STARTPTS,"
+                    f"fps=30,gblur=sigma=24,eq=brightness=-0.10:saturation=0.85,format=rgba[v_obg];"
+                    f"[{outro_idx}:v]scale=1080:1920,format=rgba,fps=30,setsar=1[v_ofg];"
+                    f"[v_obg][v_ofg]overlay=0:0:format=auto,fps=30,settb=1/90000,format=yuv420p,setsar=1[v_outro_base]"
+                )
+            else:
+                v_chain += (
+                    f";[v_main]settb=1/90000,format=yuv420p,setsar=1[v_main_ready];"
+                    f"[{outro_idx}:v]scale=1080:1920,fps=30,settb=1/90000,format=yuv420p,setsar=1[v_outro_base]"
+                )
+
+            if use_xfade:
+                xf_name = {"crossfade": "fade", "slideup": "slideup", "wiperight": "wiperight", "zoomin": "zoomin"}[o_trans]
+                ofade_out = min(0.55, actual_outro_dur / 3.0) if req.fade_out else 0.0
+                fade_out_expr = (
+                    f"fade=t=out:st={max(0.0, outro_in_dur - ofade_out):.2f}:d={ofade_out:.2f}"
+                    if ofade_out > 0 else "null"
+                )
+                v_chain += (
+                    f";[v_outro_base]{fade_out_expr}[v_outro_ready];"
+                    f"[v_main_ready][v_outro_ready]xfade=transition={xf_name}:duration={xfade_d:.2f}:"
+                    f"offset={max(0.1, duration - xfade_d):.2f},format=yuv420p,setsar=1[vout]"
+                )
+            else:
+                ofade = min(0.55, actual_outro_dur / 3.0)
+                fade_in_expr = f"fade=t=in:st=0:d={ofade:.2f}" if o_style != "blurOverlay" else "null"
+                fade_out_expr = f"fade=t=out:st={max(0.0, outro_in_dur - ofade):.2f}:d={ofade:.2f}"
+                v_chain += (
+                    f";[v_outro_base]{fade_in_expr},{fade_out_expr}[v_outro_ready];"
+                    f"[v_main_ready][v_outro_ready]concat=n=2:v=1:a=0[vout]"
+                )
         else:
             v_chain += ";[v_main]null[vout]"
 

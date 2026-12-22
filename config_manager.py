@@ -39,6 +39,9 @@ def _resolve_user_config_dir() -> Path:
     return Path(os.getenv("XDG_DATA_HOME", str(Path.home() / ".local" / "share"))) / "SermonShortsStudio"
 
 
+APP_VERSION = "4.1.0"
+GITHUB_REPO = "Roy-Chuu/sermon-shorts-studio"
+
 USER_CONFIG_DIR: Path = _resolve_user_config_dir()
 DATA_DIR: Path = USER_CONFIG_DIR if (IS_FROZEN or os.getenv("SERMON_SHORTS_DATA_DIR", "").strip()) else APP_SOURCE_DIR
 
@@ -49,6 +52,7 @@ BGM_DIR: Path = DATA_DIR / "bgm"
 LOGOS_DIR: Path = DATA_DIR / "logos"
 FONTS_DIR: Path = DATA_DIR / "fonts"
 BIN_DIR: Path = DATA_DIR / "bin"
+UPDATES_DIR: Path = DATA_DIR / "updates"
 STATIC_DIR: Path = BUNDLE_DIR / "static"
 BUNDLED_BIN_DIR: Path = BUNDLE_DIR / "bundled_bin"
 BUNDLED_FONTS_DIR: Path = BUNDLE_DIR / "bundled_fonts"
@@ -77,19 +81,55 @@ AVAILABLE_GEMINI_MODELS = [
 GEMINI_FALLBACK_MODELS = [m["id"] for m in AVAILABLE_GEMINI_MODELS]
 
 
+def _merge_bgm_catalog(bundled_catalog: Path, target_catalog: Path) -> None:
+    """Merge bundled catalog entries into target_catalog while preserving custom entries."""
+    try:
+        bundled_items = json.loads(bundled_catalog.read_text(encoding="utf-8"))
+        if not isinstance(bundled_items, list):
+            return
+    except Exception:
+        return
+
+    existing_items = []
+    if target_catalog.exists():
+        try:
+            loaded = json.loads(target_catalog.read_text(encoding="utf-8"))
+            if isinstance(loaded, list):
+                existing_items = loaded
+        except Exception:
+            existing_items = []
+
+    bundled_names = set()
+    merged = []
+    for item in bundled_items:
+        if isinstance(item, dict) and item.get("filename"):
+            bundled_names.add(item["filename"])
+            merged.append(item)
+
+    for item in existing_items:
+        if isinstance(item, dict) and item.get("filename") and item["filename"] not in bundled_names:
+            merged.append(item)
+
+    target_catalog.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def ensure_dirs() -> None:
     USER_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    for d in (DATA_DIR, JOBS_DIR, OUTPUTS_DIR, BGM_DIR, LOGOS_DIR, FONTS_DIR, BIN_DIR):
+    for d in (DATA_DIR, JOBS_DIR, OUTPUTS_DIR, BGM_DIR, LOGOS_DIR, FONTS_DIR, BIN_DIR, UPDATES_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
     # When running frozen or with a separate DATA_DIR, seed bundled BGM files if missing
+    # and merge catalog.json so upgrades (e.g. v4.0.x -> v4.1.0) expose new built-in tracks.
     bundled_bgm = BUNDLE_DIR / "bgm"
     if bundled_bgm.exists() and bundled_bgm.resolve() != BGM_DIR.resolve():
         for src in bundled_bgm.iterdir():
-            if src.is_file():
+            if src.is_file() and src.name != "catalog.json":
                 dst = BGM_DIR / src.name
                 if not dst.exists():
                     shutil.copy2(src, dst)
+        bundled_cat = bundled_bgm / "catalog.json"
+        if bundled_cat.exists():
+            _merge_bgm_catalog(bundled_cat, BGM_DIR / "catalog.json")
 
     # Seed pre-bundled Korean fonts into writable FONTS_DIR if missing
     if BUNDLED_FONTS_DIR.exists() and BUNDLED_FONTS_DIR.resolve() != FONTS_DIR.resolve():

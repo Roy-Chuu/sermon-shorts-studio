@@ -123,7 +123,10 @@ def test_hw_encoder_real_probe():
 
 def test_bgm_catalog_and_loudnorm_recommendation():
     cat = json.loads((BGM_DIR / "catalog.json").read_text(encoding="utf-8"))
-    assert len(cat) == 6
+    assert len(cat) == 12
+    names = {item["filename"] for item in cat}
+    assert "07_산사의_새벽_국악풍.mp3" in names
+    assert "08_온_열방의_찬양_아프리칸합창.mp3" in names
     for item in cat:
         p = BGM_DIR / item["filename"]
         assert p.exists()
@@ -135,13 +138,17 @@ def test_bgm_catalog_and_loudnorm_recommendation():
 
 def test_api_endpoints_and_security():
     client = TestClient(app_module.app)
-    assert client.get("/api/health").json()["ok"] is True
+    health = client.get("/api/health").json()
+    assert health["ok"] is True
+    assert health["version"] == "4.1.0"
 
     sys_info = client.get("/api/system-info").json()
     assert "encoders" in sys_info and "engines" in sys_info
+    assert "encoder_diagnostics" in sys_info
+    assert sys_info["app_version"] == "4.1.0"
 
     bgm = client.get("/api/bgm-list").json()
-    assert len(bgm["tracks"]) == 6
+    assert len(bgm["tracks"]) == 12
 
     cfg = client.get("/api/config").json()
     assert "gemini_api_key" not in cfg  # never leak raw key in GET
@@ -427,6 +434,212 @@ def test_set_progress_preserves_percent_on_error():
     assert entry["percent"] == 68.0
     assert entry["error"] == "boom"
     app_module.PROGRESS.pop(tid, None)
+
+
+def test_bgm_catalog_upgrade_merge(tmp_path, monkeypatch):
+    import config_manager
+
+    bundle_dir = tmp_path / "bundle"
+    bundled_bgm = bundle_dir / "bgm"
+    bundled_bgm.mkdir(parents=True)
+    (bundled_bgm / "01_a.mp3").write_bytes(b"a" * 1024)
+    (bundled_bgm / "07_gugak.mp3").write_bytes(b"g" * 1024)
+    (bundled_bgm / "catalog.json").write_text(
+        json.dumps([
+            {"filename": "01_a.mp3", "title": "A"},
+            {"filename": "07_gugak.mp3", "title": "Gugak"},
+        ], ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    data_dir = tmp_path / "data"
+    user_bgm = data_dir / "bgm"
+    user_bgm.mkdir(parents=True)
+    # Simulate v4.0.1 user having old catalog + custom entry
+    (user_bgm / "01_a.mp3").write_bytes(b"old")
+    (user_bgm / "custom_user.mp3").write_bytes(b"c" * 1024)
+    (user_bgm / "catalog.json").write_text(
+        json.dumps([
+            {"filename": "01_a.mp3", "title": "Old A"},
+            {"filename": "custom_user.mp3", "title": "My Custom"},
+        ], ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(config_manager, "BUNDLE_DIR", bundle_dir)
+    monkeypatch.setattr(config_manager, "USER_CONFIG_DIR", tmp_path / "cfg")
+    monkeypatch.setattr(config_manager, "DATA_DIR", data_dir)
+    monkeypatch.setattr(config_manager, "JOBS_DIR", data_dir / "jobs")
+    monkeypatch.setattr(config_manager, "OUTPUTS_DIR", data_dir / "outputs")
+    monkeypatch.setattr(config_manager, "BGM_DIR", user_bgm)
+    monkeypatch.setattr(config_manager, "LOGOS_DIR", data_dir / "logos")
+    monkeypatch.setattr(config_manager, "FONTS_DIR", data_dir / "fonts")
+    monkeypatch.setattr(config_manager, "BIN_DIR", data_dir / "bin")
+    monkeypatch.setattr(config_manager, "UPDATES_DIR", data_dir / "updates")
+    monkeypatch.setattr(config_manager, "BUNDLED_BIN_DIR", tmp_path / "no_bin")
+    monkeypatch.setattr(config_manager, "BUNDLED_FONTS_DIR", tmp_path / "no_fonts")
+
+    config_manager.ensure_dirs()
+    assert (user_bgm / "07_gugak.mp3").exists()
+    assert (user_bgm / "01_a.mp3").read_bytes() == b"old"  # existing MP3 untouched
+    merged = json.loads((user_bgm / "catalog.json").read_text(encoding="utf-8"))
+    names = [x["filename"] for x in merged]
+    assert names == ["01_a.mp3", "07_gugak.mp3", "custom_user.mp3"]
+
+
+def test_nvenc_probe_resolution_and_refresh(monkeypatch):
+    import video_engine
+
+    seen_cmds = []
+
+    class _FakeProc:
+        def __init__(self, rc, stderr=""):
+            self.returncode = rc
+            self.stdout = ""
+            self.stderr = stderr
+
+    def fake_run(cmd, **kwargs):
+        seen_cmds.append(cmd)
+        return _FakeProc(1, "Driver does not support the required nvenc API version. Minimum required Nvidia driver: 551.76")
+
+    monkeypatch.setattr(video_engine.subprocess, "run", fake_run)
+    ok, reason = video_engine._probe_single_encoder("ffmpeg", "h264_nvenc")
+    assert ok is False
+    assert "640x360" in " ".join(seen_cmds[0])
+    assert "128x128" not in " ".join(seen_cmds[0])
+    assert "NVIDIA 그래픽 드라이버 업데이트 필요" in reason
+
+    monkeypatch.undo()
+    client = TestClient(app_module.app)
+    r = client.post("/api/encoders/refresh")
+    assert r.status_code == 200
+    body = r.json()
+    assert "encoder_diagnostics" in body
+    assert any(e["id"] == "cpu" for e in body["encoders"])
+
+
+@pytest.mark.parametrize(
+    "o_style,o_trans",
+    [
+        ("gradient", "crossfade"),
+        ("card", "slideup"),
+        ("splitBand", "zoomin"),
+        ("blurOverlay", "crossfade"),
+    ],
+)
+def test_ffmpeg_outro_styles_and_transitions(o_style, o_trans):
+    import shutil
+
+    job_id = f"tstout_{o_style[:4]}_{o_trans[:3]}"
+    job_dir = JOBS_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    source_mp4 = job_dir / "source.mp4"
+    out_name = f"pytest_{job_id}.mp4"
+    out_path = OUTPUTS_DIR / out_name
+    thumb_path = out_path.with_suffix(".jpg")
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30:duration=4",
+                "-f", "lavfi", "-i", "sine=frequency=320:sample_rate=44100:duration=4",
+                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "128k",
+                str(source_mp4),
+            ],
+            check=True,
+        )
+        overlay_png = _make_png_data_url(1080, 1920)
+        if o_style == "blurOverlay":
+            outro_png = _make_png_data_url(1080, 1920, rgba=(15, 23, 42, 145))
+        else:
+            outro_png = _make_png_data_url(1080, 1920, draw_outro=True)
+
+        req = RenderRequest(
+            job_id=job_id,
+            start=0.0,
+            end=4.0,
+            overlay_png=overlay_png,
+            outro_png=outro_png,
+            layout="crop",
+            quality="compact",
+            encoder="cpu",
+            outro_enabled=True,
+            outro_duration=2.5,
+            outro_style=o_style,
+            outro_transition=o_trans,
+            bgm_file="07_산사의_새벽_국악풍.mp3",
+            bgm_volume=0.14,
+            subtitles=[SubtitleLine(start=0.3, end=3.5, text="아웃트로 전환 테스트 자막")],
+        )
+        render_short_video(req, output_filename=out_name)
+        assert out_path.exists() and out_path.stat().st_size > 20_000
+        probe = json.loads(
+            subprocess.check_output(
+                [
+                    "ffprobe", "-v", "error",
+                    "-show_entries", "stream=codec_name,codec_type,width,height:format=duration",
+                    "-of", "json", str(out_path),
+                ],
+                text=True,
+            )
+        )
+        v_streams = [s for s in probe["streams"] if s["codec_type"] == "video"]
+        assert len(v_streams) == 1 and v_streams[0]["width"] == 1080 and v_streams[0]["height"] == 1920
+        dur = float(probe["format"]["duration"])
+        assert abs(dur - 6.5) < 0.45, f"{o_style}/{o_trans}: expected ~6.5s got {dur:.2f}s"
+    finally:
+        shutil.rmtree(job_dir, ignore_errors=True)
+        out_path.unlink(missing_ok=True)
+        thumb_path.unlink(missing_ok=True)
+
+
+def test_updater_helpers_and_api(monkeypatch):
+    import io as _io
+    import updater
+
+    assert updater.parse_semver("v4.1.0") == (4, 1, 0)
+    assert updater.parse_semver("4.2") == (4, 2, 0)
+    assert updater.is_newer_version("4.2.0", "4.1.0") is True
+    assert updater.is_newer_version("4.1.0", "4.1.0") is False
+    assert updater.is_newer_version("4.0.9", "4.1.0") is False
+
+    assets = [
+        {"name": "SermonShortsStudio_v4.2.0_Windows_Setup.exe", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.2.0/win.exe", "size": 100 * 1024 * 1024},
+        {"name": "SermonShortsStudio_v4.2.0_Mac_AppleSilicon_arm64.dmg", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.2.0/arm.dmg", "size": 90 * 1024 * 1024},
+        {"name": "SermonShortsStudio_v4.2.0_Mac_Intel_x86_64.dmg", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.2.0/intel.dmg", "size": 95 * 1024 * 1024},
+    ]
+    assert updater.select_release_asset(assets, "Windows", "AMD64")["name"].endswith(".exe")
+    assert "AppleSilicon_arm64" in updater.select_release_asset(assets, "Darwin", "arm64")["name"]
+    assert "Intel_x86_64" in updater.select_release_asset(assets, "Darwin", "x86_64")["name"]
+    assert updater.select_release_asset(assets, "Linux", "x86_64") is None
+
+    assert updater._is_allowed_asset_url("https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.2.0/win.exe")
+    assert not updater._is_allowed_asset_url("https://evil.example.com/malware.exe")
+    assert not updater._is_allowed_asset_url("http://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.2.0/win.exe")
+
+    fake_payload = json.dumps({
+        "tag_name": "v4.2.0",
+        "name": "v4.2.0 Release",
+        "body": "테스트 릴리즈 노트",
+        "html_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/tag/v4.2.0",
+        "published_at": "2026-12-25T00:00:00Z",
+        "assets": assets,
+    }).encode("utf-8")
+
+    class _FakeRespCtx(_io.BytesIO):
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(updater.urllib.request, "urlopen", lambda req, timeout=8: _FakeRespCtx(fake_payload))
+    client = TestClient(app_module.app)
+    res = client.get("/api/update/check").json()
+    assert res["ok"] is True
+    assert res["update_available"] is True
+    assert res["latest_version"] == "4.2.0"
+    assert res["current_version"] == "4.1.0"
 
 
 
