@@ -56,13 +56,8 @@ APP_PATH="dist/SermonShortsStudio.app"
 APP_BIN="${APP_PATH}/Contents/MacOS/SermonShortsStudio"
 
 # Ensure bundled binaries keep executable bits inside .app
+# Note: Do NOT re-sign upstream bundled_bin binaries (especially yt-dlp universal2) with codesign --force
 find "$APP_PATH" -path "*/bundled_bin/*" -type f -exec chmod +x {} +
-
-# Ad-hoc sign so Apple Silicon runs smoothly without binary corruption warnings
-if command -v codesign >/dev/null 2>&1; then
-  find "$APP_PATH" -path "*/bundled_bin/*" -type f -exec codesign --force --sign - {} \; || true
-  codesign --force --deep --sign - "$APP_PATH" || true
-fi
 
 echo "=== 스모크 테스트 실행 (--smoke-test) ==="
 "$APP_BIN" --smoke-test

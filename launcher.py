@@ -127,6 +127,7 @@ def _run_smoke_test() -> int:
         "fonts_count": int(engines["fonts"]["count"]),
         "ffmpeg_exec_ok": False,
         "yt_dlp_exec_ok": False,
+        "deno_exec_ok": False,
         "ffmpeg_bin": find_binary("ffmpeg") or "",
         "ffprobe_bin": find_binary("ffprobe") or "",
         "yt_dlp_bin": find_binary("yt-dlp") or "",
@@ -146,6 +147,9 @@ def _run_smoke_test() -> int:
         checks["ffmpeg_exec_ok"] = proc.returncode == 0
         if proc.stdout:
             checks["ffmpeg_version"] = proc.stdout.splitlines()[0][:120]
+        if proc.returncode != 0:
+            checks["ffmpeg_rc"] = proc.returncode
+            checks["ffmpeg_stderr"] = (proc.stderr or "")[-300:]
     except Exception as exc:
         checks["ffmpeg_error"] = str(exc)
 
@@ -162,8 +166,32 @@ def _run_smoke_test() -> int:
         checks["yt_dlp_exec_ok"] = proc.returncode == 0
         if proc.stdout:
             checks["yt_dlp_version"] = proc.stdout.splitlines()[0][:120]
+        if proc.returncode != 0:
+            checks["yt_dlp_rc"] = proc.returncode
+            checks["yt_dlp_stderr"] = (proc.stderr or "")[-300:]
     except Exception as exc:
         checks["yt_dlp_error"] = str(exc)
+
+    deno_bin = find_binary("deno")
+    if deno_bin:
+        try:
+            proc = subprocess.run(
+                [deno_bin, "--version"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="ignore",
+                timeout=15,
+                **subprocess_kwargs(),
+            )
+            checks["deno_exec_ok"] = proc.returncode == 0
+            if proc.stdout:
+                checks["deno_version"] = proc.stdout.splitlines()[0][:120]
+            if proc.returncode != 0:
+                checks["deno_rc"] = proc.returncode
+                checks["deno_stderr"] = (proc.stderr or "")[-300:]
+        except Exception as exc:
+            checks["deno_error"] = str(exc)
 
     ok = all([
         checks["static_index"],
@@ -175,6 +203,7 @@ def _run_smoke_test() -> int:
         checks["fonts_available"],
         checks["ffmpeg_exec_ok"],
         checks["yt_dlp_exec_ok"],
+        checks["deno_exec_ok"],
     ])
     checks["ok"] = ok
     print(json.dumps(checks, ensure_ascii=False, indent=2))
