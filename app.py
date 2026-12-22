@@ -17,7 +17,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -91,7 +91,7 @@ def set_progress(
     *,
     status: str = "running",
     stage: str = "",
-    percent: float = 0.0,
+    percent: Optional[float] = None,
     eta_sec: Optional[int] = None,
     message: str = "",
     error: Optional[str] = None,
@@ -104,11 +104,15 @@ def set_progress(
         now = time.time()
         existing = PROGRESS.get(task_id)
         started_at = existing["started_at"] if existing else now
+        if percent is None:
+            pct_val = existing["percent"] if existing else 0.0
+        else:
+            pct_val = round(min(max(float(percent), 0.0), 100.0), 1)
         PROGRESS[task_id] = {
             "task_id": task_id,
             "status": status,
             "stage": stage,
-            "percent": round(min(max(percent, 0.0), 100.0), 1),
+            "percent": pct_val,
             "eta_sec": eta_sec,
             "elapsed_sec": int(now - started_at),
             "started_at": started_at,
@@ -202,6 +206,25 @@ def _find_job_by_video_id(video_id: str) -> Optional[Path]:
                     return d
                 if extract_youtube_id(data.get("url", "")) == video_id:
                     return d
+            except Exception:
+                continue
+    return None
+
+
+def _find_partial_job_by_video_id(video_id: str) -> Optional[Tuple[Path, dict]]:
+    if not video_id:
+        return None
+    for d in sorted(JOBS_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+        if not d.is_dir():
+            continue
+        if (d / "job.json").exists():
+            continue
+        dl_meta = d / "download_meta.json"
+        if dl_meta.exists() and (d / "source.mp4").exists():
+            try:
+                data = json.loads(dl_meta.read_text(encoding="utf-8"))
+                if data.get("youtube_id") == video_id or extract_youtube_id(data.get("url", "")) == video_id:
+                    return d, data
             except Exception:
                 continue
     return None
@@ -527,20 +550,24 @@ def _extract_audio_and_transcribe(
     total_dur = probe_duration(source_mp4)
     ffmpeg_bin = get_ffmpeg_bin()
 
-    set_progress(task_id, stage="2/4 음성 추출", percent=46, eta_sec=35, message="음성을 경량 MP3로 추출 중...")
-    subprocess.run(
-        [
-            ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error",
-            "-i", str(source_mp4), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "24k",
-            str(audio_mp3),
-        ],
-        check=True,
-        **subprocess_kwargs(),
-    )
+    if not (audio_mp3.exists() and audio_mp3.stat().st_size > 4096):
+        set_progress(task_id, stage="2/4 음성 추출", percent=46, eta_sec=35, message="음성을 경량 MP3로 추출 중...")
+        subprocess.run(
+            [
+                ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error",
+                "-i", str(source_mp4), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "24k",
+                str(audio_mp3),
+            ],
+            check=True,
+            **subprocess_kwargs(),
+        )
+    else:
+        set_progress(task_id, stage="2/4 음성 재사용", percent=50, eta_sec=25, message="기존 추출 음성을 재사용합니다...")
 
     cfg = load_config()
     stt_mode = resolve_stt_engine(cfg)
     prompt_hint = build_stt_prompt_hint(video_title, church_name, pastor_name)
+    stt_cache_path = job_dir / "stt_cache.json"
 
     def _stt_cb(pct: float, msg: str):
         set_progress(task_id, stage=f"3/4 음성 인식 ({stt_mode})", percent=55.0 + pct * 0.25, message=msg)
@@ -549,7 +576,9 @@ def _extract_audio_and_transcribe(
     if stt_mode == "groq":
         raw_segments, words = transcribe_groq(audio_mp3, prompt_hint=prompt_hint, progress_cb=_stt_cb)
     elif stt_mode == "gemini":
-        raw_segments, words = transcribe_gemini_solo(audio_mp3, prompt_hint=prompt_hint, progress_cb=_stt_cb)
+        raw_segments, words = transcribe_gemini_solo(
+            audio_mp3, prompt_hint=prompt_hint, progress_cb=_stt_cb, cache_path=stt_cache_path
+        )
     else:
         raw_segments, words = transcribe_local_whisper(
             audio_mp3, model_size=cfg.get("local_whisper_model") or "small",
@@ -559,6 +588,9 @@ def _extract_audio_and_transcribe(
     if not raw_segments:
         raise RuntimeError("음성에서 자막을 추출하지 못했습니다. 오디오 볼륨이나 API 설정을 확인해 주세요.")
 
+    def _hl_cb(pct: float, msg: str):
+        set_progress(task_id, stage="4/4 AI 하이라이트 추천 (Gemini)", percent=pct, message=msg)
+
     set_progress(task_id, stage="4/4 AI 하이라이트 추천 (Gemini)", percent=82, eta_sec=15, message="은혜로운 5구간 선별 및 성경 용어 교정 중...")
     analysis = recommend_clips_with_gemini(
         video_title=video_title,
@@ -566,6 +598,7 @@ def _extract_audio_and_transcribe(
         words=words,
         min_sec=min_sec,
         max_sec=max_sec,
+        progress_cb=_hl_cb,
     )
 
     job_data = {
@@ -587,7 +620,16 @@ def _extract_audio_and_transcribe(
         "clips": analysis["clips"],
     }
     (job_dir / "job.json").write_text(json.dumps(job_data, ensure_ascii=False, indent=2), encoding="utf-8")
+    stt_cache_path.unlink(missing_ok=True)
     return job_data
+
+
+def _set_task_error(task_id: str, fallback_stage: str, message: str, error: Exception) -> None:
+    with PROGRESS_LOCK:
+        prev_stage = (PROGRESS.get(task_id) or {}).get("stage") or fallback_stage
+    if not prev_stage.endswith("(오류)"):
+        prev_stage = f"{prev_stage} (오류)"
+    set_progress(task_id, status="error", stage=prev_stage, percent=None, message=message, error=str(error))
 
 
 def _run_analyze_job(task_id: str, req: AnalyzeRequest):
@@ -608,60 +650,79 @@ def _run_analyze_job(task_id: str, req: AnalyzeRequest):
                 )
                 return
 
-        job_id = uuid.uuid4().hex[:8]
-        job_dir = JOBS_DIR / job_id
-        job_dir.mkdir(parents=True, exist_ok=True)
-        source_mp4 = job_dir / "source.mp4"
+        partial = _find_partial_job_by_video_id(vid_id) if vid_id else None
+        if partial:
+            job_dir, dl_meta = partial
+            job_id = job_dir.name
+            source_mp4 = job_dir / "source.mp4"
+            video_title = str(dl_meta.get("video_title") or "설교 영상")
+            set_progress(
+                task_id,
+                stage="1/4 다운로드 재사용",
+                percent=45,
+                eta_sec=40,
+                message="다운로드된 영상 재사용 — 분석 이어서 진행 중...",
+            )
+        else:
+            job_id = uuid.uuid4().hex[:8]
+            job_dir = JOBS_DIR / job_id
+            job_dir.mkdir(parents=True, exist_ok=True)
+            source_mp4 = job_dir / "source.mp4"
 
-        ytdlp = get_ytdlp_cmd_prefix()
-        yt_env = build_subprocess_env()
-        ff_bin = find_binary("ffmpeg")
-        ff_loc_args = ["--ffmpeg-location", str(Path(ff_bin).parent)] if ff_bin else []
-        set_progress(task_id, stage="1/4 유튜브 정보 확인", percent=3, eta_sec=80, message="유튜브 영상 제목을 확인하는 중...")
-        title_proc = subprocess.run(
-            ytdlp + ["--get-title", req.url],
-            capture_output=True, text=True, check=True, encoding="utf-8", errors="ignore",
-            env=yt_env,
-            **subprocess_kwargs(),
-        )
-        video_title = title_proc.stdout.strip().splitlines()[0] if title_proc.stdout.strip() else "설교 영상"
+            ytdlp = get_ytdlp_cmd_prefix()
+            yt_env = build_subprocess_env()
+            ff_bin = find_binary("ffmpeg")
+            ff_loc_args = ["--ffmpeg-location", str(Path(ff_bin).parent)] if ff_bin else []
+            set_progress(task_id, stage="1/4 유튜브 정보 확인", percent=3, eta_sec=80, message="유튜브 영상 제목을 확인하는 중...")
+            title_proc = subprocess.run(
+                ytdlp + ["--get-title", req.url],
+                capture_output=True, text=True, check=True, encoding="utf-8", errors="ignore",
+                env=yt_env,
+                **subprocess_kwargs(),
+            )
+            video_title = title_proc.stdout.strip().splitlines()[0] if title_proc.stdout.strip() else "설교 영상"
 
-        set_progress(task_id, stage="1/4 유튜브 다운로드", percent=5, eta_sec=65, message=f"'{video_title}' 다운로드 시작...")
-        dl_proc = subprocess.Popen(
-            ytdlp + [
-                "--newline", "--progress",
-                *ff_loc_args,
-                "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
-                "--merge-output-format", "mp4",
-                "-o", str(source_mp4),
-                req.url,
-            ],
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="ignore", bufsize=1,
-            env=yt_env,
-            **subprocess_kwargs(),
-        )
-        pct_re = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%.*?ETA\s+([\d:]+)")
-        last_lines: List[str] = []
-        assert dl_proc.stdout is not None
-        for line in dl_proc.stdout:
-            last_lines.append(line.strip())
-            if len(last_lines) > 10:
-                last_lines.pop(0)
-            m = pct_re.search(line)
-            if m:
-                dl_pct = float(m.group(1))
-                dl_eta = parse_eta_str(m.group(2)) or 0
-                set_progress(
-                    task_id,
-                    stage="1/4 유튜브 다운로드",
-                    percent=5.0 + dl_pct * 0.40,
-                    eta_sec=dl_eta + 35,
-                    message=f"영상 다운로드 중... {dl_pct:.1f}%",
-                )
-        if dl_proc.wait() != 0:
-            shutil.rmtree(job_dir, ignore_errors=True)
-            raise RuntimeError("유튜브 다운로드 실패: " + " | ".join(last_lines[-3:]))
+            set_progress(task_id, stage="1/4 유튜브 다운로드", percent=5, eta_sec=65, message=f"'{video_title}' 다운로드 시작...")
+            dl_proc = subprocess.Popen(
+                ytdlp + [
+                    "--newline", "--progress",
+                    *ff_loc_args,
+                    "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+                    "--merge-output-format", "mp4",
+                    "-o", str(source_mp4),
+                    req.url,
+                ],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, encoding="utf-8", errors="ignore", bufsize=1,
+                env=yt_env,
+                **subprocess_kwargs(),
+            )
+            pct_re = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%.*?ETA\s+([\d:]+)")
+            last_lines: List[str] = []
+            assert dl_proc.stdout is not None
+            for line in dl_proc.stdout:
+                last_lines.append(line.strip())
+                if len(last_lines) > 10:
+                    last_lines.pop(0)
+                m = pct_re.search(line)
+                if m:
+                    dl_pct = float(m.group(1))
+                    dl_eta = parse_eta_str(m.group(2)) or 0
+                    set_progress(
+                        task_id,
+                        stage="1/4 유튜브 다운로드",
+                        percent=5.0 + dl_pct * 0.40,
+                        eta_sec=dl_eta + 35,
+                        message=f"영상 다운로드 중... {dl_pct:.1f}%",
+                    )
+            if dl_proc.wait() != 0:
+                shutil.rmtree(job_dir, ignore_errors=True)
+                raise RuntimeError("유튜브 다운로드 실패: " + " | ".join(last_lines[-3:]))
+
+            (job_dir / "download_meta.json").write_text(
+                json.dumps({"youtube_id": vid_id, "video_title": video_title, "url": req.url}, ensure_ascii=False),
+                encoding="utf-8",
+            )
 
         job_data = _extract_audio_and_transcribe(
             task_id=task_id, job_dir=job_dir, source_mp4=source_mp4,
@@ -674,7 +735,7 @@ def _run_analyze_job(task_id: str, req: AnalyzeRequest):
             result=job_data,
         )
     except Exception as e:
-        set_progress(task_id, status="error", stage="오류", message="분석 실패", error=str(e))
+        _set_task_error(task_id, "분석", "분석 실패", e)
 
 
 @app.post("/api/analyze")
@@ -731,7 +792,7 @@ async def upload_local_video(
             )
             set_progress(tid, status="done", stage="완료", percent=100, eta_sec=0, message="로컬 영상 분석 완료!", result=job_data)
         except Exception as e:
-            set_progress(tid, status="error", stage="오류", message="분석 실패", error=str(e))
+            _set_task_error(tid, "분석", "분석 실패", e)
 
     threading.Thread(target=_run, daemon=True).start()
     return {"task_id": tid}
@@ -754,12 +815,17 @@ def reanalyze_job(job_id: str, req: ReanalyzeRequest):
             segs = data.get("segments") or []
             if not segs:
                 raise RuntimeError("저장된 녹취록이 없습니다.")
+
+            def _hl_cb(pct: float, msg: str):
+                set_progress(task_id, stage="AI 재추천 중", percent=pct, message=msg)
+
             analysis = recommend_clips_with_gemini(
                 video_title=data.get("video_title", "설교 영상"),
                 raw_segments=segs,
                 words=data.get("words") or [],
                 min_sec=req.min_sec,
                 max_sec=req.max_sec,
+                progress_cb=_hl_cb,
             )
             data["sermon_date"] = analysis["sermon_date"] or data.get("sermon_date", "")
             data["scripture"] = analysis["scripture"] or data.get("scripture", "")
@@ -771,7 +837,7 @@ def reanalyze_job(job_id: str, req: ReanalyzeRequest):
             meta.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
             set_progress(task_id, status="done", stage="완료", percent=100, eta_sec=0, message="새 5구간 추천 완료!", result=data)
         except Exception as e:
-            set_progress(task_id, status="error", stage="오류", message="재추천 실패", error=str(e))
+            _set_task_error(task_id, "AI 재추천 중", "재추천 실패", e)
 
     threading.Thread(target=_run, daemon=True).start()
     return {"task_id": task_id}

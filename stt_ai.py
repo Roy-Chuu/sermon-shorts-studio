@@ -11,14 +11,15 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
 from pydantic import BaseModel, Field
 
 from bin_manager import get_ffmpeg_bin, subprocess_kwargs
-from config_manager import get_gemini_client, get_groq_client, load_config
+from config_manager import GEMINI_FALLBACK_MODELS, get_gemini_client, get_groq_client, load_config
 
 ProgressCB = Optional[Callable[[float, str], None]]
 
@@ -256,6 +257,42 @@ def _split_audio_chunks(audio_mp3: Path, chunk_sec: int, out_dir: Path) -> List[
     return chunks
 
 
+# ---------- Transient Error Classification ----------
+def _is_thinking_error(msg_lower: str) -> bool:
+    return "thinking" in msg_lower or "minimal" in msg_lower or "thinking_level" in msg_lower
+
+
+def _is_auth_error(msg_lower: str) -> bool:
+    return (
+        "api_key_invalid" in msg_lower
+        or "401" in msg_lower
+        or "403" in msg_lower
+        or "permission_denied" in msg_lower
+        or "unauthenticated" in msg_lower
+    )
+
+
+def _is_model_missing_error(msg_lower: str) -> bool:
+    return (
+        "404" in msg_lower
+        or "not_found" in msg_lower
+        or "not found" in msg_lower
+        or "is not supported for generatecontent" in msg_lower
+        or "deprecated" in msg_lower
+    )
+
+
+def _is_transient_error(msg_lower: str) -> bool:
+    return any(
+        tok in msg_lower
+        for tok in (
+            "503", "unavailable", "overloaded", "high demand",
+            "429", "resource_exhausted", "rate limit", "quota",
+            "500", "502", "504", "deadline", "timeout", "temporarily", "internal",
+        )
+    )
+
+
 # ---------- STT Engine 1: Groq Whisper (2-Key Pro Mode) ----------
 def transcribe_groq(
     audio_mp3: Path,
@@ -268,14 +305,30 @@ def transcribe_groq(
     def _call_one(path: Path, offset: float) -> Tuple[List[dict], List[dict]]:
         with open(path, "rb") as af:
             data = af.read()
-        stt = groq_client.audio.transcriptions.create(
-            file=(path.name, data),
-            model="whisper-large-v3-turbo",
-            language="ko",
-            prompt=prompt_hint[:800] if prompt_hint else None,
-            response_format="verbose_json",
-            timestamp_granularities=["word", "segment"],
-        )
+        backoff_waits = [2, 5]
+        stt = None
+        for attempt in range(1, len(backoff_waits) + 2):
+            try:
+                stt = groq_client.audio.transcriptions.create(
+                    file=(path.name, data),
+                    model="whisper-large-v3-turbo",
+                    language="ko",
+                    prompt=prompt_hint[:800] if prompt_hint else None,
+                    response_format="verbose_json",
+                    timestamp_granularities=["word", "segment"],
+                )
+                break
+            except Exception as e:
+                if _is_transient_error(str(e).lower()) and attempt <= len(backoff_waits):
+                    wait = backoff_waits[attempt - 1]
+                    if progress_cb:
+                        progress_cb(
+                            20.0,
+                            f"Groq 서버 응답 지연 — {wait}초 후 자동 재시도 ({attempt}/{len(backoff_waits) + 1})...",
+                        )
+                    time.sleep(wait)
+                    continue
+                raise
         segs = []
         for s in (get_attr(stt, "segments", None) or []):
             t = str(get_attr(s, "text", "")).strip()
@@ -355,38 +408,133 @@ def _make_gemini_config(schema=None, thinking_level: Optional[str] = None, tempe
     return types.GenerateContentConfig(**kwargs)
 
 
-def _call_gemini_safe(client, model: str, contents, schema=None, thinking_level: Optional[str] = "LOW"):
-    from google.genai import types
+def _format_exhausted_gemini_error(last_err: Optional[Exception], tried_models: List[str]) -> RuntimeError:
+    raw = str(last_err or "")
+    low = raw.lower()
+    summary = raw[:200]
+    models_str = ", ".join(tried_models)
+    if "429" in low or "resource_exhausted" in low or "quota" in low or "rate limit" in low:
+        return RuntimeError(
+            "Google Gemini 무료 호출 한도(429)에 도달했습니다. "
+            f"시도한 모델({models_str})이 모두 응답하지 못했습니다. "
+            "1~2분 뒤 다시 시도하거나, [⚙ API 키·엔진 설정]에서 무료 Groq API 키를 추가해 보세요 "
+            f"(초고속 Whisper 인식 사용). [{summary}]"
+        )
+    if "503" in low or "unavailable" in low or "overloaded" in low or "high demand" in low:
+        return RuntimeError(
+            "Google Gemini 서버가 일시적으로 과부하 상태(503)입니다. "
+            f"예비 모델({models_str})까지 자동 재시도했으나 모두 혼잡했습니다. "
+            "1~2분 뒤 다시 [분석 시작]을 누르면 다운로드한 영상과 완료된 구간부터 이어서 진행됩니다. "
+            "계속 혼잡할 경우 [⚙ API 키·엔진 설정]에서 다른 모델을 고르거나 무료 Groq API 키를 추가해 보세요. "
+            f"[{summary}]"
+        )
+    return RuntimeError(
+        f"Gemini API 요청에 실패했습니다 (시도 모델: {models_str}). "
+        f"잠시 후 다시 시도해 주세요. [{summary}]"
+    )
 
-    # Try with thinking_level first (Gemini 3.x), fallback cleanly if SDK/model rejects it
-    if thinking_level:
-        try:
-            cfg = _make_gemini_config(schema=schema, thinking_level=thinking_level)
-            return client.models.generate_content(model=model, contents=contents, config=cfg)
-        except Exception as e:
-            err_l = str(e).lower()
-            if "thinking" in err_l or "minimal" in err_l or "not supported" in err_l or "invalid" in err_l:
-                pass
-            else:
+
+def _call_gemini_safe(
+    client,
+    model: str,
+    contents,
+    schema=None,
+    thinking_level: Optional[str] = "LOW",
+    fallback_models: Optional[List[str]] = None,
+    status_cb: Optional[Callable[[str], None]] = None,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> Tuple[Any, str]:
+    pool = list(fallback_models) if fallback_models is not None else list(GEMINI_FALLBACK_MODELS)
+    candidates = [model] + [m for m in pool if m and m != model]
+    tried_models: List[str] = []
+    last_err: Optional[Exception] = None
+
+    for cand_idx, cand_model in enumerate(candidates):
+        tried_models.append(cand_model)
+        is_primary = cand_idx == 0
+        waits = [3, 7] if is_primary else [3]
+        max_attempts = len(waits) + 1
+        use_thinking = thinking_level
+
+        for attempt in range(1, max_attempts + 1):
+            try:
+                if use_thinking:
+                    try:
+                        cfg = _make_gemini_config(schema=schema, thinking_level=use_thinking)
+                        resp = client.models.generate_content(model=cand_model, contents=contents, config=cfg)
+                        return resp, cand_model
+                    except Exception as te:
+                        if _is_thinking_error(str(te).lower()):
+                            use_thinking = None
+                            cfg = _make_gemini_config(schema=schema, thinking_level=None)
+                            resp = client.models.generate_content(model=cand_model, contents=contents, config=cfg)
+                            return resp, cand_model
+                        raise
+                else:
+                    cfg = _make_gemini_config(schema=schema, thinking_level=None)
+                    resp = client.models.generate_content(model=cand_model, contents=contents, config=cfg)
+                    return resp, cand_model
+            except Exception as e:
+                last_err = e
+                low = str(e).lower()
+                if _is_auth_error(low):
+                    raise RuntimeError(
+                        "Gemini API 키가 올바르지 않거나 권한이 없습니다. "
+                        "[⚙ API 키·엔진 설정]에서 키를 다시 확인해 주세요."
+                    ) from e
+                if _is_model_missing_error(low):
+                    if cand_idx + 1 < len(candidates) and status_cb:
+                        status_cb(f"{cand_model} 모델을 사용할 수 없어 예비 모델({candidates[cand_idx + 1]})로 전환 중...")
+                    break
+                if _is_transient_error(low):
+                    if attempt <= len(waits):
+                        wait = waits[attempt - 1]
+                        if status_cb:
+                            status_cb(
+                                f"Google 서버가 일시적으로 혼잡합니다({cand_model}). "
+                                f"{wait}초 후 자동 재시도 ({attempt}/{max_attempts})..."
+                            )
+                        sleep_fn(wait)
+                        continue
+                    if cand_idx + 1 < len(candidates) and status_cb:
+                        status_cb(f"{cand_model} 응답 지연/혼잡 → 예비 모델({candidates[cand_idx + 1]})로 자동 전환 중...")
+                    break
                 raise
-    cfg = _make_gemini_config(schema=schema, thinking_level=None)
-    return client.models.generate_content(model=model, contents=contents, config=cfg)
+
+    raise _format_exhausted_gemini_error(last_err, tried_models)
+
+
+def _save_stt_cache(cache_path: Path, data: dict) -> None:
+    tmp = cache_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(cache_path)
 
 
 def transcribe_gemini_solo(
     audio_mp3: Path,
     prompt_hint: str = "",
     progress_cb: ProgressCB = None,
+    cache_path: Optional[Path] = None,
 ) -> Tuple[List[dict], List[dict]]:
     """
     1-Key Beginner Mode: Transcribes Korean sermon audio using only Gemini API
-    in 5-minute chunks for accurate timestamps and verbatim speech.
+    in 5-minute chunks with auto-retry, multi-model fallback, sticky healthy model,
+    and per-chunk checkpoint caching.
     """
     from google.genai import types
 
     cfg = load_config()
-    model = cfg.get("gemini_model") or "gemini-3.5-flash-lite"
+    active_model = cfg.get("gemini_model") or "gemini-3.5-flash-lite"
     client = get_gemini_client()
+
+    cache_chunks: Dict[str, List[dict]] = {}
+    if cache_path and cache_path.exists():
+        try:
+            loaded = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("chunks"), dict):
+                cache_chunks = loaded["chunks"]
+        except Exception:
+            cache_chunks = {}
 
     all_segs: List[dict] = []
     with tempfile.TemporaryDirectory(prefix="ss_gem_stt_") as td:
@@ -395,10 +543,17 @@ def transcribe_gemini_solo(
             raise RuntimeError("오디오 청크를 생성하지 못했습니다.")
 
         for i, (ch_path, offset) in enumerate(chunks):
+            ch_key = str(i)
+            pct = (i / max(1, len(chunks))) * 95.0
+            if ch_key in cache_chunks:
+                if progress_cb:
+                    progress_cb(pct, f"이전 완료 구간 불러오기 ({i+1}/{len(chunks)} 구간)")
+                all_segs.extend(cache_chunks[ch_key])
+                continue
+
             ch_dur = _probe_audio_duration(ch_path)
             if progress_cb:
-                pct = (i / max(1, len(chunks))) * 95.0
-                progress_cb(pct, f"Gemini 음성 인식 중 ({i+1}/{len(chunks)} 구간 · 약 {int(offset//60)}분)")
+                progress_cb(pct, f"Gemini 음성 인식 중 ({i+1}/{len(chunks)} 구간 · 약 {int(offset//60)}분 · {active_model})")
 
             audio_bytes = ch_path.read_bytes()
             prompt = (
@@ -410,17 +565,26 @@ def transcribe_gemini_solo(
                 f"- 참고 힌트: {prompt_hint}\n"
                 f"- 무음/박수/음악만 있으면 빈 목록을 반환하세요."
             )
-            resp = _call_gemini_safe(
+
+            def _status(msg: str, cur_pct: float = pct) -> None:
+                if progress_cb:
+                    progress_cb(cur_pct, msg)
+
+            resp, used_model = _call_gemini_safe(
                 client,
-                model=model,
+                model=active_model,
                 contents=[
                     types.Part.from_bytes(data=audio_bytes, mime_type="audio/mp3"),
                     prompt,
                 ],
                 schema=GeminiTranscriptChunk,
-                thinking_level="LOW",
+                thinking_level="MINIMAL",
+                status_cb=_status,
             )
+            active_model = used_model  # Sticky healthy model for remaining chunks
+
             parsed = json.loads(resp.text)
+            chunk_pieces: List[dict] = []
             for u in parsed.get("utterances", []):
                 txt = str(u.get("text", "")).strip()
                 if not txt:
@@ -428,10 +592,21 @@ def transcribe_gemini_solo(
                 st = max(0.0, min(ch_dur, float(u.get("start_sec", 0.0))))
                 en = max(st + 0.2, min(ch_dur + 0.5, float(u.get("end_sec", st + 2.0))))
                 for piece in _split_text_proportional(offset + st, offset + en, txt, max_chunk_chars=36):
-                    all_segs.append(piece)
+                    chunk_pieces.append(piece)
+
+            all_segs.extend(chunk_pieces)
+            if cache_path:
+                cache_chunks[ch_key] = chunk_pieces
+                try:
+                    _save_stt_cache(cache_path, {"chunks": cache_chunks})
+                except Exception:
+                    pass
+
+            if i < len(chunks) - 1:
+                time.sleep(0.8)
 
     if progress_cb:
-        progress_cb(100.0, f"Gemini 음성 인식 완료 ({len(all_segs)}개 구간)")
+        progress_cb(100.0, f"Gemini 음성 인식 완료 ({len(all_segs)}개 구간 · {active_model})")
 
     raw_segments = [
         {"id": i, "start": s["start"], "end": s["end"], "text": s["text"], "raw_text": s["text"]}
@@ -548,6 +723,7 @@ def recommend_clips_with_gemini(
     words: Optional[List[dict]] = None,
     min_sec: int = 40,
     max_sec: int = 90,
+    progress_cb: ProgressCB = None,
 ) -> Dict:
     """
     Token-efficient Gemini highlight analysis:
@@ -587,12 +763,17 @@ def recommend_clips_with_gemini(
 {transcript_lines}
 """
 
-    resp = _call_gemini_safe(
+    def _status(msg: str) -> None:
+        if progress_cb:
+            progress_cb(85.0, msg)
+
+    resp, used_model = _call_gemini_safe(
         client,
         model=model,
         contents=prompt,
         schema=SermonAnalysisResult,
         thinking_level=thinking_level,
+        status_cb=_status,
     )
     parsed = json.loads(resp.text)
 
@@ -653,5 +834,5 @@ def recommend_clips_with_gemini(
         "segments": corrected_segments,
         "clips": clips_out,
         "applied_corrections": applied_corrections,
-        "model_used": model,
+        "model_used": used_model,
     }

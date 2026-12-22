@@ -315,3 +315,118 @@ def test_desktop_bundling_helpers(tmp_path, monkeypatch):
         assert os.access(unpacked, os.X_OK)
 
 
+class _FakeModels:
+    def __init__(self, handler):
+        self._handler = handler
+        self.calls = []
+
+    def generate_content(self, model, contents, config):
+        self.calls.append((model, config))
+        return self._handler(model, contents, config)
+
+
+class _FakeGeminiClient:
+    def __init__(self, handler):
+        self.models = _FakeModels(handler)
+
+
+class _FakeResp:
+    def __init__(self, text='{"ok": true}'):
+        self.text = text
+
+
+def test_gemini_503_retry_and_model_fallback():
+    from stt_ai import _call_gemini_safe
+
+    statuses = []
+    sleeps = []
+
+    def handler(model, contents, config):
+        if model == "gemini-3.5-flash-lite":
+            raise RuntimeError("503 UNAVAILABLE. This model is currently experiencing high demand.")
+        if model == "gemini-3.6-flash":
+            return _FakeResp('{"utterances": []}')
+        raise AssertionError(f"Unexpected model {model}")
+
+    client = _FakeGeminiClient(handler)
+    resp, used_model = _call_gemini_safe(
+        client,
+        model="gemini-3.5-flash-lite",
+        contents="hello",
+        thinking_level="LOW",
+        fallback_models=["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"],
+        status_cb=statuses.append,
+        sleep_fn=sleeps.append,
+    )
+    assert used_model == "gemini-3.6-flash"
+    assert resp.text == '{"utterances": []}'
+    # Primary tried 3 times (2 backoff sleeps), then switched to gemini-3.6-flash and succeeded
+    assert [m for m, _ in client.models.calls] == [
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.6-flash",
+    ]
+    assert sleeps == [3, 7]
+    assert any("자동 재시도" in s for s in statuses)
+    assert any("gemini-3.6-flash" in s for s in statuses)
+
+
+def test_gemini_auth_error_fails_fast():
+    from stt_ai import _call_gemini_safe
+
+    sleeps = []
+
+    def handler(model, contents, config):
+        raise RuntimeError("401 API_KEY_INVALID: API key not valid")
+
+    client = _FakeGeminiClient(handler)
+    with pytest.raises(RuntimeError) as exc_info:
+        _call_gemini_safe(
+            client,
+            model="gemini-3.5-flash-lite",
+            contents="hello",
+            fallback_models=["gemini-3.5-flash-lite", "gemini-3.6-flash"],
+            sleep_fn=sleeps.append,
+        )
+    assert "API 키가 올바르지 않거나" in str(exc_info.value)
+    assert len(client.models.calls) == 1
+    assert sleeps == []
+
+
+def test_gemini_all_503_friendly_korean_error():
+    from stt_ai import _call_gemini_safe
+
+    sleeps = []
+
+    def handler(model, contents, config):
+        raise RuntimeError("503 UNAVAILABLE. high demand")
+
+    client = _FakeGeminiClient(handler)
+    with pytest.raises(RuntimeError) as exc_info:
+        _call_gemini_safe(
+            client,
+            model="gemini-3.5-flash-lite",
+            contents="hello",
+            fallback_models=["gemini-3.5-flash-lite", "gemini-3.6-flash"],
+            sleep_fn=sleeps.append,
+        )
+    msg = str(exc_info.value)
+    assert "503" in msg
+    assert "Groq" in msg
+    assert "gemini-3.5-flash-lite" in msg and "gemini-3.6-flash" in msg
+    assert sleeps == [3, 7, 3]
+
+
+def test_set_progress_preserves_percent_on_error():
+    tid = "test_err_keep_pct"
+    app_module.set_progress(tid, status="running", stage="3/4 음성 인식 (gemini)", percent=68.0, message="인식 중")
+    app_module.set_progress(tid, status="error", stage="3/4 음성 인식 (gemini) (오류)", percent=None, message="분석 실패", error="boom")
+    entry = app_module.PROGRESS[tid]
+    assert entry["status"] == "error"
+    assert entry["percent"] == 68.0
+    assert entry["error"] == "boom"
+    app_module.PROGRESS.pop(tid, None)
+
+
+

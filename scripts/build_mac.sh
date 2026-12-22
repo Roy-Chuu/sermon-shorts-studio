@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_VERSION="${APP_VERSION:-4.0.0}"
+APP_VERSION="${APP_VERSION:-4.0.1}"
 ARCH="$(uname -m)"
 if [[ -z "${ARCH_LABEL:-}" ]]; then
   if [[ "$ARCH" == "arm64" ]]; then
@@ -101,7 +101,7 @@ ln -s /Applications build/dmg_root/Applications
 
 cat > "build/dmg_root/처음_실행_안내.txt" <<'EOF'
 ==================================================
-설교 숏츠 스튜디오 v4.0.0 — macOS 설치 및 처음 실행 안내
+설교 숏츠 스튜디오 v4.0.1 — macOS 설치 및 처음 실행 안내
 ==================================================
 
 1. 설치 방법

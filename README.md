@@ -12,9 +12,9 @@
 
 | 운영체제 | 내려받을 파일 | 대상 기기 |
 | --- | --- | --- |
-| **Windows** | `SermonShortsStudio_v4.0.0_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
-| **macOS (최신 맥)** | `SermonShortsStudio_v4.0.0_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
-| **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.0.0_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
+| **Windows** | `SermonShortsStudio_v4.0.1_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
+| **macOS (최신 맥)** | `SermonShortsStudio_v4.0.1_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
+| **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.0.1_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
 
 > **내 Mac 확인법**: 화면 왼쪽 위 ** → 이 Mac에 관하여**에서 **칩(Apple M1~M4)**이면 `AppleSilicon_arm64.dmg`, **프로세서(Intel)**이면 `Intel_x86_64.dmg`를 선택하세요.
 
@@ -75,9 +75,9 @@
 - **macOS / Linux**: `chmod +x run.sh && ./run.sh`
 
 ### 설치 파일 직접 빌드
-- **Windows**: `scripts\build_win.bat` (Inno Setup 6 설치 시 `release\SermonShortsStudio_v4.0.0_Windows_Setup.exe` 생성)
+- **Windows**: `scripts\build_win.bat` (Inno Setup 6 설치 시 `release\SermonShortsStudio_v4.0.1_Windows_Setup.exe` 생성)
 - **macOS**: `chmod +x scripts/build_mac.sh && ./scripts/build_mac.sh`
-- **GitHub Actions 자동 빌드**: GitHub **Actions → Build Windows & macOS Installers → Run workflow** 또는 `git tag v4.0.0 && git push origin v4.0.0`
+- **GitHub Actions 자동 빌드**: GitHub **Actions → Build Windows & macOS Installers → Run workflow** 또는 `git tag v4.0.1 && git push origin v4.0.1`
 
 ---
 

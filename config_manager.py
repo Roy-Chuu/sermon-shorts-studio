@@ -68,9 +68,13 @@ DEFAULT_CONFIG: Dict[str, Any] = {
 
 AVAILABLE_GEMINI_MODELS = [
     {"id": "gemini-3.5-flash-lite", "label": "Gemini 3.5 Flash-Lite (기본 · 초저비용 · 무료티어 추천)"},
+    {"id": "gemini-3.6-flash", "label": "Gemini 3.6 Flash (안정 추천 · 3.5 혼잡 시 자동 전환)"},
     {"id": "gemini-3.8-flash", "label": "Gemini 3.8 Flash (고성능 · 문맥 파악·오타 교정 우수)"},
-    {"id": "gemini-3.6-flash", "label": "Gemini 3.6 Flash (안정 예비 모델)"},
+    {"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash (안정 예비 · 대용량 오디오 호환)"},
+    {"id": "gemini-2.5-flash-lite", "label": "Gemini 2.5 Flash-Lite (경량 예비)"},
 ]
+
+GEMINI_FALLBACK_MODELS = [m["id"] for m in AVAILABLE_GEMINI_MODELS]
 
 
 def ensure_dirs() -> None:

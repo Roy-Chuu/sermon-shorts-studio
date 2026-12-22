@@ -3,7 +3,7 @@ chcp 65001 >nul
 cd /d "%~dp0\.."
 
 echo ==================================================
-echo   설교 숏츠 스튜디오 v4.0.0 — Windows 빌드 스크립트
+echo   설교 숏츠 스튜디오 v4.0.1 — Windows 빌드 스크립트
 echo ==================================================
 
 python -m pip install --upgrade pip pyinstaller
@@ -40,7 +40,7 @@ if not errorlevel 1 (
   echo Inno Setup 6으로 설치 마법사(.exe) 생성 중...
   iscc "scripts\installer_win.iss"
   if errorlevel 1 exit /b 1
-  echo 완료: release\SermonShortsStudio_v4.0.0_Windows_Setup.exe
+  echo 완료: release\SermonShortsStudio_v4.0.1_Windows_Setup.exe
 ) else (
   echo [안내] Inno Setup 6이 없어 포터블 폴더로 생성되었습니다: dist\SermonShortsStudio\
 )
