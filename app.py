@@ -1,0 +1,849 @@
+"""
+Sermon Shorts Studio v4 — FastAPI backend server.
+Unifies Plan A backend optimizations, Canvas WYSIWYG overlay rendering,
+6 built-in copyright-free worship BGM tracks, 3 STT modes (Groq / Gemini 1-Key / Local Whisper),
+and beginner-friendly API key & engine setup APIs.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from pathlib import Path
+from typing import Dict, List, Optional
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from bin_manager import (
+    build_subprocess_env,
+    download_engine,
+    find_binary,
+    get_engine_status,
+    get_ffmpeg_bin,
+    get_ytdlp_cmd_prefix,
+    install_korean_font_pack,
+    open_folder_in_os,
+    subprocess_kwargs,
+    update_yt_dlp,
+)
+from config_manager import (
+    AVAILABLE_GEMINI_MODELS,
+    BGM_DIR,
+    FONTS_DIR,
+    JOBS_DIR,
+    LOGOS_DIR,
+    OUTPUTS_DIR,
+    STATIC_DIR,
+    default_os_font_name,
+    get_public_config,
+    load_config,
+    resolve_stt_engine,
+    safe_resolve,
+    save_config,
+    test_api_keys,
+)
+from stt_ai import (
+    build_stt_prompt_hint,
+    build_timed_captions,
+    extract_youtube_id,
+    recommend_clips_with_gemini,
+    transcribe_gemini_solo,
+    transcribe_groq,
+    transcribe_local_whisper,
+)
+from video_engine import (
+    ENCODER_LABELS,
+    QUALITY_MAP,
+    RenderRequest,
+    detect_hw_encoders,
+    probe_duration,
+    recommend_bgm_volume_for_loudnorm,
+    render_short_video,
+)
+
+app = FastAPI(title="Sermon Shorts Studio v4")
+
+# ---------- Progress Store (with TTL eviction) ----------
+PROGRESS_LOCK = threading.Lock()
+PROGRESS: Dict[str, dict] = {}
+PROGRESS_TTL_SEC = 7200  # 2 hours
+
+
+def _prune_old_progress() -> None:
+    cutoff = time.time() - PROGRESS_TTL_SEC
+    stale = [k for k, v in PROGRESS.items() if v.get("updated_at", v.get("started_at", 0)) < cutoff]
+    for k in stale:
+        PROGRESS.pop(k, None)
+
+
+def set_progress(
+    task_id: str,
+    *,
+    status: str = "running",
+    stage: str = "",
+    percent: float = 0.0,
+    eta_sec: Optional[int] = None,
+    message: str = "",
+    error: Optional[str] = None,
+    result: Optional[dict] = None,
+) -> None:
+    if not task_id:
+        return
+    with PROGRESS_LOCK:
+        _prune_old_progress()
+        now = time.time()
+        existing = PROGRESS.get(task_id)
+        started_at = existing["started_at"] if existing else now
+        PROGRESS[task_id] = {
+            "task_id": task_id,
+            "status": status,
+            "stage": stage,
+            "percent": round(min(max(percent, 0.0), 100.0), 1),
+            "eta_sec": eta_sec,
+            "elapsed_sec": int(now - started_at),
+            "started_at": started_at,
+            "updated_at": now,
+            "message": message,
+            "error": error,
+            "result": result,
+        }
+
+
+# ---------- Request Schemas ----------
+class ConfigUpdateRequest(BaseModel):
+    gemini_api_key: Optional[str] = None
+    groq_api_key: Optional[str] = None
+    gemini_model: Optional[str] = None
+    gemini_thinking_level: Optional[str] = None
+    stt_engine: Optional[str] = None
+    local_whisper_model: Optional[str] = None
+    default_church_name: Optional[str] = None
+    default_pastor_name: Optional[str] = None
+
+
+class KeyTestRequest(BaseModel):
+    gemini_api_key: str = ""
+    groq_api_key: str = ""
+
+
+class EngineInstallRequest(BaseModel):
+    engine: str
+    task_id: str = ""
+
+
+class OpenFolderRequest(BaseModel):
+    folder: str  # bgm | fonts | outputs | logos
+
+
+class AnalyzeRequest(BaseModel):
+    url: str
+    church_name: str = ""
+    pastor_name: str = ""
+    min_sec: int = 40
+    max_sec: int = 90
+    reuse_existing: bool = True
+    task_id: str = ""
+
+
+class ReanalyzeRequest(BaseModel):
+    min_sec: int = 40
+    max_sec: int = 90
+    task_id: str = ""
+
+
+class ResplitRequest(BaseModel):
+    max_chars: int = 18
+    max_lines: int = 2
+    subtitles: List[dict]
+
+
+class BgmRecommendRequest(BaseModel):
+    job_id: str = ""
+    start: float = 0.0
+    end: float = 30.0
+    bgm_file: str
+    voice_loudnorm: bool = True
+
+
+# ---------- Helpers ----------
+def parse_eta_str(eta_str: str) -> Optional[int]:
+    parts = eta_str.strip().split(":")
+    try:
+        if len(parts) == 2:
+            return int(parts[0]) * 60 + int(parts[1])
+        if len(parts) == 3:
+            return int(parts[0]) * 3600 + int(parts[1]) * 60 + int(parts[2])
+    except Exception:
+        pass
+    return None
+
+
+def _find_job_by_video_id(video_id: str) -> Optional[Path]:
+    if not video_id:
+        return None
+    for d in sorted(JOBS_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+        if not d.is_dir():
+            continue
+        meta = d / "job.json"
+        if meta.exists() and (d / "source.mp4").exists():
+            try:
+                data = json.loads(meta.read_text(encoding="utf-8"))
+                if data.get("youtube_id") == video_id:
+                    return d
+                if extract_youtube_id(data.get("url", "")) == video_id:
+                    return d
+            except Exception:
+                continue
+    return None
+
+
+def _load_bgm_catalog() -> Dict[str, dict]:
+    cat_path = BGM_DIR / "catalog.json"
+    if not cat_path.exists():
+        return {}
+    try:
+        items = json.loads(cat_path.read_text(encoding="utf-8"))
+        return {item["filename"]: item for item in items if isinstance(item, dict) and item.get("filename")}
+    except Exception:
+        return {}
+
+
+# ---------- System / Settings APIs ----------
+@app.get("/api/health")
+def health():
+    return {"ok": True, "app": "Sermon Shorts Studio v4"}
+
+
+@app.get("/api/system-info")
+def system_info():
+    encoders = detect_hw_encoders()
+    pub_cfg = get_public_config()
+    return {
+        "encoders": [{"id": e, "label": ENCODER_LABELS.get(e, e)} for e in encoders],
+        "recommended": encoders[0],
+        "qualities": [{"id": k, "label": v["label"]} for k, v in QUALITY_MAP.items()],
+        "gemini_models": AVAILABLE_GEMINI_MODELS,
+        "gemini_model": pub_cfg["gemini_model"],
+        "default_font": default_os_font_name(),
+        "has_gemini_key": pub_cfg["has_gemini_key"],
+        "has_groq_key": pub_cfg["has_groq_key"],
+        "active_stt_engine": resolve_stt_engine(),
+        "engines": get_engine_status(),
+    }
+
+
+@app.get("/api/config")
+def get_config():
+    return get_public_config()
+
+
+@app.post("/api/config")
+def update_config(req: ConfigUpdateRequest):
+    updates = {}
+    for field in (
+        "gemini_model", "gemini_thinking_level", "stt_engine",
+        "local_whisper_model", "default_church_name", "default_pastor_name",
+    ):
+        val = getattr(req, field)
+        if val is not None:
+            updates[field] = val
+    # Only overwrite API keys if caller explicitly sent a string (non-None)
+    if req.gemini_api_key is not None:
+        updates["gemini_api_key"] = req.gemini_api_key
+    if req.groq_api_key is not None:
+        updates["groq_api_key"] = req.groq_api_key
+    save_config(updates)
+    return get_public_config()
+
+
+@app.post("/api/test-keys")
+def api_test_keys(req: KeyTestRequest):
+    return test_api_keys(req.gemini_api_key, req.groq_api_key)
+
+
+@app.post("/api/engines/install")
+def api_install_engine(req: EngineInstallRequest):
+    task_id = req.task_id.strip() or f"eng_{uuid.uuid4().hex[:8]}"
+    set_progress(task_id, status="running", stage="엔진 설치 준비", percent=2, message=f"{req.engine} 다운로드 준비 중...")
+
+    def _run():
+        try:
+            def _cb(pct: float, msg: str):
+                set_progress(task_id, stage=f"{req.engine} 설치", percent=pct, message=msg)
+            path = download_engine(req.engine, _cb)
+            detect_hw_encoders(force_refresh=True)
+            set_progress(task_id, status="done", stage="설치 완료", percent=100, message=f"{req.engine} 설치 완료", result={"path": path, "engines": get_engine_status()})
+        except Exception as e:
+            set_progress(task_id, status="error", stage="설치 실패", message=str(e), error=str(e))
+
+    threading.Thread(target=_run, daemon=True).start()
+    return {"task_id": task_id}
+
+
+@app.post("/api/engines/update-ytdlp")
+def api_update_ytdlp():
+    try:
+        msg = update_yt_dlp()
+        return {"ok": True, "message": msg, "engines": get_engine_status()}
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+
+@app.post("/api/fonts/install")
+def api_install_fonts():
+    task_id = f"fnt_{uuid.uuid4().hex[:8]}"
+    set_progress(task_id, status="running", stage="폰트 설치", percent=2, message="한글 무료 폰트팩 다운로드 시작...")
+
+    def _run():
+        try:
+            def _cb(pct: float, msg: str):
+                set_progress(task_id, stage="폰트 설치", percent=pct, message=msg)
+            installed = install_korean_font_pack(_cb)
+            set_progress(task_id, status="done", stage="완료", percent=100, message="한글 무료 폰트 설치 완료", result={"files": installed, "engines": get_engine_status()})
+        except Exception as e:
+            set_progress(task_id, status="error", stage="오류", message=str(e), error=str(e))
+
+    threading.Thread(target=_run, daemon=True).start()
+    return {"task_id": task_id}
+
+
+@app.post("/api/open-folder")
+def api_open_folder(req: OpenFolderRequest):
+    mapping = {"bgm": BGM_DIR, "fonts": FONTS_DIR, "outputs": OUTPUTS_DIR, "logos": LOGOS_DIR}
+    target = mapping.get(req.folder)
+    if target is None:
+        raise HTTPException(400, "지원하지 않는 폴더입니다.")
+    try:
+        open_folder_in_os(target)
+        return {"ok": True, "path": str(target)}
+    except Exception as e:
+        return {"ok": False, "path": str(target), "message": f"폴더 경로: {target} ({e})"}
+
+
+@app.post("/api/shutdown")
+def api_shutdown():
+    def _exit_soon():
+        time.sleep(0.5)
+        os._exit(0)
+    threading.Thread(target=_exit_soon, daemon=True).start()
+    return {"ok": True, "message": "서버를 종료합니다."}
+
+
+@app.get("/api/progress/{task_id}")
+def get_progress(task_id: str):
+    with PROGRESS_LOCK:
+        info = PROGRESS.get(task_id)
+    if not info:
+        return {"task_id": task_id, "status": "unknown", "percent": 0, "stage": "", "message": "대기 중..."}
+    return info
+
+
+# ---------- BGM APIs ----------
+@app.get("/api/bgm-list")
+def list_bgm():
+    exts = {".mp3", ".wav", ".m4a", ".ogg"}
+    catalog = _load_bgm_catalog()
+    files = sorted([f for f in BGM_DIR.iterdir() if f.is_file() and f.suffix.lower() in exts], key=lambda p: p.name)
+    items = []
+    for f in files:
+        meta = catalog.get(f.name, {})
+        items.append({
+            "filename": f.name,
+            "title": meta.get("title") or f.stem,
+            "mood": meta.get("mood") or "사용자 추가 BGM",
+            "bpm": meta.get("bpm"),
+            "key": meta.get("key"),
+            "duration_sec": meta.get("duration_sec"),
+            "description": meta.get("description") or "",
+            "builtin": f.name in catalog,
+            "size_mb": round(f.stat().st_size / (1024 * 1024), 2),
+        })
+    return {"files": [x["filename"] for x in items], "tracks": items}
+
+
+@app.get("/api/bgm/{filename}")
+def get_bgm_file(filename: str):
+    path = safe_resolve(BGM_DIR, filename)
+    if not path.exists() or not path.is_file():
+        raise HTTPException(404, "BGM 파일이 존재하지 않습니다.")
+    return FileResponse(path)
+
+
+@app.post("/api/upload-bgm")
+async def upload_bgm(file: UploadFile = File(...)):
+    orig = Path(file.filename or "bgm.mp3")
+    ext = orig.suffix.lower()
+    if ext not in {".mp3", ".wav", ".m4a", ".ogg"}:
+        raise HTTPException(400, "MP3, WAV, M4A, OGG 오디오 파일만 업로드할 수 있습니다.")
+    safe_stem = re.sub(r"[^\w가-힣\-]+", "_", orig.stem).strip("_")[:40] or "custom_bgm"
+    fname = f"custom_{safe_stem}_{uuid.uuid4().hex[:4]}{ext}"
+    dest = safe_resolve(BGM_DIR, fname)
+    dest.write_bytes(await file.read())
+    return {"filename": fname, "url": f"/api/bgm/{fname}"}
+
+
+@app.delete("/api/bgm/{filename}")
+def delete_bgm(filename: str):
+    path = safe_resolve(BGM_DIR, filename)
+    if not path.exists():
+        raise HTTPException(404, "BGM 파일이 존재하지 않습니다.")
+    path.unlink()
+    return {"ok": True}
+
+
+@app.post("/api/recommend-bgm-volume")
+def recommend_bgm_volume(req: BgmRecommendRequest):
+    bgm_path = safe_resolve(BGM_DIR, req.bgm_file)
+    if not bgm_path.exists():
+        raise HTTPException(404, "BGM 파일이 없습니다.")
+    source_mp4 = None
+    if req.job_id:
+        job_dir = safe_resolve(JOBS_DIR, req.job_id)
+        cand = job_dir / "source.mp4"
+        if cand.exists():
+            source_mp4 = cand
+    return recommend_bgm_volume_for_loudnorm(
+        bgm_path=bgm_path,
+        source_mp4=source_mp4,
+        start=req.start,
+        end=req.end,
+        voice_loudnorm=req.voice_loudnorm,
+    )
+
+
+# ---------- Logo APIs ----------
+@app.get("/api/logos")
+def list_logos():
+    exts = {".png", ".jpg", ".jpeg", ".webp"}
+    files = sorted([f.name for f in LOGOS_DIR.iterdir() if f.is_file() and f.suffix.lower() in exts])
+    return {"files": files}
+
+
+@app.get("/api/logos/{filename}")
+def get_logo_file(filename: str):
+    path = safe_resolve(LOGOS_DIR, filename)
+    if not path.exists() or not path.is_file():
+        raise HTTPException(404, "로고 파일이 존재하지 않습니다.")
+    return FileResponse(path)
+
+
+@app.post("/api/upload-logo")
+async def upload_logo(file: UploadFile = File(...)):
+    ext = Path(file.filename or "logo.png").suffix.lower()
+    if ext not in {".png", ".jpg", ".jpeg", ".webp"}:
+        raise HTTPException(400, "PNG, JPG, WEBP 이미지 파일만 업로드할 수 있습니다.")
+    safe_name = f"logo_{uuid.uuid4().hex[:6]}{ext}"
+    dest = safe_resolve(LOGOS_DIR, safe_name)
+    dest.write_bytes(await file.read())
+    return {"filename": safe_name, "url": f"/api/logos/{safe_name}"}
+
+
+@app.delete("/api/logos/{filename}")
+def delete_logo(filename: str):
+    path = safe_resolve(LOGOS_DIR, filename)
+    if not path.exists():
+        raise HTTPException(404, "로고 파일이 존재하지 않습니다.")
+    path.unlink()
+    return {"ok": True}
+
+
+# ---------- Jobs & Analysis APIs ----------
+@app.get("/api/jobs")
+def list_jobs():
+    items = []
+    for job_dir in sorted(JOBS_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+        if not job_dir.is_dir():
+            continue
+        meta = job_dir / "job.json"
+        if meta.exists():
+            try:
+                data = json.loads(meta.read_text(encoding="utf-8"))
+                src = job_dir / "source.mp4"
+                items.append({
+                    "job_id": data["job_id"],
+                    "video_title": data.get("video_title", "제목 없음"),
+                    "sermon_date": data.get("sermon_date", ""),
+                    "scripture": data.get("scripture", ""),
+                    "church_name": data.get("church_name", ""),
+                    "pastor_name": data.get("pastor_name", ""),
+                    "clip_count": len(data.get("clips", [])),
+                    "stt_engine": data.get("stt_engine", "groq"),
+                    "size_mb": round(src.stat().st_size / (1024 * 1024), 1) if src.exists() else 0,
+                })
+            except Exception:
+                continue
+    return {"jobs": items}
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job(job_id: str):
+    meta = safe_resolve(JOBS_DIR, job_id) / "job.json"
+    if not meta.exists():
+        raise HTTPException(404, "작업 정보를 찾을 수 없습니다.")
+    return json.loads(meta.read_text(encoding="utf-8"))
+
+
+@app.get("/api/jobs/{job_id}/source")
+def get_job_source(job_id: str):
+    path = safe_resolve(JOBS_DIR, job_id) / "source.mp4"
+    if not path.exists():
+        raise HTTPException(404, "원본 영상 파일이 존재하지 않습니다.")
+    return FileResponse(path, media_type="video/mp4")
+
+
+@app.delete("/api/jobs/{job_id}")
+def delete_job(job_id: str):
+    job_dir = safe_resolve(JOBS_DIR, job_id)
+    if not job_dir.exists():
+        raise HTTPException(404, "작업 폴더가 존재하지 않습니다.")
+    shutil.rmtree(job_dir)
+    return {"ok": True}
+
+
+def _extract_audio_and_transcribe(
+    task_id: str,
+    job_dir: Path,
+    source_mp4: Path,
+    video_title: str,
+    church_name: str,
+    pastor_name: str,
+    min_sec: int,
+    max_sec: int,
+    url: str = "",
+    youtube_id: Optional[str] = None,
+    job_id: str = "",
+) -> dict:
+    audio_mp3 = job_dir / "audio_stt.mp3"
+    total_dur = probe_duration(source_mp4)
+    ffmpeg_bin = get_ffmpeg_bin()
+
+    set_progress(task_id, stage="2/4 음성 추출", percent=46, eta_sec=35, message="음성을 경량 MP3로 추출 중...")
+    subprocess.run(
+        [
+            ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error",
+            "-i", str(source_mp4), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "24k",
+            str(audio_mp3),
+        ],
+        check=True,
+        **subprocess_kwargs(),
+    )
+
+    cfg = load_config()
+    stt_mode = resolve_stt_engine(cfg)
+    prompt_hint = build_stt_prompt_hint(video_title, church_name, pastor_name)
+
+    def _stt_cb(pct: float, msg: str):
+        set_progress(task_id, stage=f"3/4 음성 인식 ({stt_mode})", percent=55.0 + pct * 0.25, message=msg)
+
+    set_progress(task_id, stage=f"3/4 음성 인식 ({stt_mode})", percent=55, eta_sec=25, message="실제 발화 그대로 자막을 추출하는 중...")
+    if stt_mode == "groq":
+        raw_segments, words = transcribe_groq(audio_mp3, prompt_hint=prompt_hint, progress_cb=_stt_cb)
+    elif stt_mode == "gemini":
+        raw_segments, words = transcribe_gemini_solo(audio_mp3, prompt_hint=prompt_hint, progress_cb=_stt_cb)
+    else:
+        raw_segments, words = transcribe_local_whisper(
+            audio_mp3, model_size=cfg.get("local_whisper_model") or "small",
+            prompt_hint=prompt_hint, progress_cb=_stt_cb,
+        )
+
+    if not raw_segments:
+        raise RuntimeError("음성에서 자막을 추출하지 못했습니다. 오디오 볼륨이나 API 설정을 확인해 주세요.")
+
+    set_progress(task_id, stage="4/4 AI 하이라이트 추천 (Gemini)", percent=82, eta_sec=15, message="은혜로운 5구간 선별 및 성경 용어 교정 중...")
+    analysis = recommend_clips_with_gemini(
+        video_title=video_title,
+        raw_segments=raw_segments,
+        words=words,
+        min_sec=min_sec,
+        max_sec=max_sec,
+    )
+
+    job_data = {
+        "job_id": job_id,
+        "url": url,
+        "youtube_id": youtube_id,
+        "video_title": video_title,
+        "duration_sec": round(total_dur, 1),
+        "sermon_date": analysis["sermon_date"],
+        "scripture": analysis["scripture"],
+        "sermon_title": analysis["sermon_title"],
+        "church_name": church_name,
+        "pastor_name": pastor_name,
+        "stt_engine": stt_mode,
+        "model_used": analysis["model_used"],
+        "applied_corrections": analysis["applied_corrections"],
+        "segments": analysis["segments"],
+        "words": words,
+        "clips": analysis["clips"],
+    }
+    (job_dir / "job.json").write_text(json.dumps(job_data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return job_data
+
+
+def _run_analyze_job(task_id: str, req: AnalyzeRequest):
+    try:
+        vid_id = extract_youtube_id(req.url)
+        if req.reuse_existing and vid_id:
+            existing_dir = _find_job_by_video_id(vid_id)
+            if existing_dir:
+                existing_data = json.loads((existing_dir / "job.json").read_text(encoding="utf-8"))
+                set_progress(
+                    task_id,
+                    status="done",
+                    stage="캐시 재사용 완료",
+                    percent=100,
+                    eta_sec=0,
+                    message="이미 분석된 동일 설교 영상을 즉시 불러왔습니다! (원하면 [AI 재추천]을 누르세요)",
+                    result=existing_data,
+                )
+                return
+
+        job_id = uuid.uuid4().hex[:8]
+        job_dir = JOBS_DIR / job_id
+        job_dir.mkdir(parents=True, exist_ok=True)
+        source_mp4 = job_dir / "source.mp4"
+
+        ytdlp = get_ytdlp_cmd_prefix()
+        yt_env = build_subprocess_env()
+        ff_bin = find_binary("ffmpeg")
+        ff_loc_args = ["--ffmpeg-location", str(Path(ff_bin).parent)] if ff_bin else []
+        set_progress(task_id, stage="1/4 유튜브 정보 확인", percent=3, eta_sec=80, message="유튜브 영상 제목을 확인하는 중...")
+        title_proc = subprocess.run(
+            ytdlp + ["--get-title", req.url],
+            capture_output=True, text=True, check=True, encoding="utf-8", errors="ignore",
+            env=yt_env,
+            **subprocess_kwargs(),
+        )
+        video_title = title_proc.stdout.strip().splitlines()[0] if title_proc.stdout.strip() else "설교 영상"
+
+        set_progress(task_id, stage="1/4 유튜브 다운로드", percent=5, eta_sec=65, message=f"'{video_title}' 다운로드 시작...")
+        dl_proc = subprocess.Popen(
+            ytdlp + [
+                "--newline", "--progress",
+                *ff_loc_args,
+                "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+                "--merge-output-format", "mp4",
+                "-o", str(source_mp4),
+                req.url,
+            ],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="ignore", bufsize=1,
+            env=yt_env,
+            **subprocess_kwargs(),
+        )
+        pct_re = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%.*?ETA\s+([\d:]+)")
+        last_lines: List[str] = []
+        assert dl_proc.stdout is not None
+        for line in dl_proc.stdout:
+            last_lines.append(line.strip())
+            if len(last_lines) > 10:
+                last_lines.pop(0)
+            m = pct_re.search(line)
+            if m:
+                dl_pct = float(m.group(1))
+                dl_eta = parse_eta_str(m.group(2)) or 0
+                set_progress(
+                    task_id,
+                    stage="1/4 유튜브 다운로드",
+                    percent=5.0 + dl_pct * 0.40,
+                    eta_sec=dl_eta + 35,
+                    message=f"영상 다운로드 중... {dl_pct:.1f}%",
+                )
+        if dl_proc.wait() != 0:
+            shutil.rmtree(job_dir, ignore_errors=True)
+            raise RuntimeError("유튜브 다운로드 실패: " + " | ".join(last_lines[-3:]))
+
+        job_data = _extract_audio_and_transcribe(
+            task_id=task_id, job_dir=job_dir, source_mp4=source_mp4,
+            video_title=video_title, church_name=req.church_name, pastor_name=req.pastor_name,
+            min_sec=req.min_sec, max_sec=req.max_sec, url=req.url, youtube_id=vid_id, job_id=job_id,
+        )
+        set_progress(
+            task_id, status="done", stage="완료", percent=100, eta_sec=0,
+            message=f"분석 완료! ({job_data['applied_corrections']}건 오타 교정됨)",
+            result=job_data,
+        )
+    except Exception as e:
+        set_progress(task_id, status="error", stage="오류", message="분석 실패", error=str(e))
+
+
+@app.post("/api/analyze")
+def analyze_sermon(req: AnalyzeRequest):
+    task_id = req.task_id.strip() or f"an_{uuid.uuid4().hex[:10]}"
+    set_progress(task_id, status="running", stage="준비 중", percent=1, eta_sec=80, message="분석 작업을 시작합니다...")
+    threading.Thread(target=_run_analyze_job, args=(task_id, req), daemon=True).start()
+    return {"task_id": task_id}
+
+
+@app.post("/api/upload-video")
+async def upload_local_video(
+    file: UploadFile = File(...),
+    church_name: str = Form(""),
+    pastor_name: str = Form(""),
+    min_sec: int = Form(40),
+    max_sec: int = Form(90),
+    task_id: str = Form(""),
+):
+    ext = Path(file.filename or "sermon.mp4").suffix.lower()
+    if ext not in {".mp4", ".mov", ".mkv", ".webm", ".m4v"}:
+        raise HTTPException(400, "MP4, MOV, MKV, WEBM 영상 파일만 업로드할 수 있습니다.")
+
+    tid = task_id.strip() or f"up_{uuid.uuid4().hex[:10]}"
+    job_id = uuid.uuid4().hex[:8]
+    job_dir = JOBS_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    raw_path = job_dir / f"upload{ext}"
+    source_mp4 = job_dir / "source.mp4"
+
+    with open(raw_path, "wb") as out_f:
+        while chunk := await file.read(1024 * 1024):
+            out_f.write(chunk)
+
+    video_title = Path(file.filename or "로컬 설교 영상").stem
+    set_progress(tid, status="running", stage="업로드 완료", percent=42, eta_sec=45, message="영상 파일 분석을 시작합니다...")
+
+    def _run():
+        try:
+            if ext != ".mp4":
+                subprocess.run(
+                    [get_ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-i", str(raw_path), "-c", "copy", str(source_mp4)],
+                    check=True,
+                    **subprocess_kwargs(),
+                )
+                raw_path.unlink(missing_ok=True)
+            else:
+                shutil.move(str(raw_path), str(source_mp4))
+
+            job_data = _extract_audio_and_transcribe(
+                task_id=tid, job_dir=job_dir, source_mp4=source_mp4,
+                video_title=video_title, church_name=church_name, pastor_name=pastor_name,
+                min_sec=min_sec, max_sec=max_sec, url="", youtube_id=None, job_id=job_id,
+            )
+            set_progress(tid, status="done", stage="완료", percent=100, eta_sec=0, message="로컬 영상 분석 완료!", result=job_data)
+        except Exception as e:
+            set_progress(tid, status="error", stage="오류", message="분석 실패", error=str(e))
+
+    threading.Thread(target=_run, daemon=True).start()
+    return {"task_id": tid}
+
+
+@app.post("/api/jobs/{job_id}/reanalyze")
+def reanalyze_job(job_id: str, req: ReanalyzeRequest):
+    """Re-run only Gemini highlight recommendation on an already transcribed sermon (zero download/STT cost!)."""
+    job_dir = safe_resolve(JOBS_DIR, job_id)
+    meta = job_dir / "job.json"
+    if not meta.exists():
+        raise HTTPException(404, "작업 정보를 찾을 수 없습니다.")
+
+    task_id = req.task_id.strip() or f"ra_{uuid.uuid4().hex[:10]}"
+    set_progress(task_id, status="running", stage="AI 재추천 중", percent=25, message="기존 녹취록으로 새 하이라이트 5구간을 선별하는 중...")
+
+    def _run():
+        try:
+            data = json.loads(meta.read_text(encoding="utf-8"))
+            segs = data.get("segments") or []
+            if not segs:
+                raise RuntimeError("저장된 녹취록이 없습니다.")
+            analysis = recommend_clips_with_gemini(
+                video_title=data.get("video_title", "설교 영상"),
+                raw_segments=segs,
+                words=data.get("words") or [],
+                min_sec=req.min_sec,
+                max_sec=req.max_sec,
+            )
+            data["sermon_date"] = analysis["sermon_date"] or data.get("sermon_date", "")
+            data["scripture"] = analysis["scripture"] or data.get("scripture", "")
+            data["sermon_title"] = analysis["sermon_title"] or data.get("sermon_title", "")
+            data["segments"] = analysis["segments"]
+            data["clips"] = analysis["clips"]
+            data["model_used"] = analysis["model_used"]
+            data["applied_corrections"] = analysis["applied_corrections"]
+            meta.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            set_progress(task_id, status="done", stage="완료", percent=100, eta_sec=0, message="새 5구간 추천 완료!", result=data)
+        except Exception as e:
+            set_progress(task_id, status="error", stage="오류", message="재추천 실패", error=str(e))
+
+    threading.Thread(target=_run, daemon=True).start()
+    return {"task_id": task_id}
+
+
+@app.post("/api/resplit-subtitles")
+def api_resplit_subtitles(req: ResplitRequest):
+    return {"subtitles": build_timed_captions(segments=req.subtitles, max_chars=req.max_chars, max_lines=req.max_lines, max_dur=4.2)}
+
+
+# ---------- Output Library APIs ----------
+@app.get("/api/outputs")
+def list_outputs():
+    files = sorted([f for f in OUTPUTS_DIR.glob("*.mp4")], key=lambda p: p.stat().st_mtime, reverse=True)
+    items = []
+    for f in files:
+        thumb = f.with_suffix(".jpg")
+        items.append({
+            "filename": f.name,
+            "size_mb": round(f.stat().st_size / (1024 * 1024), 1),
+            "thumb_url": f"/api/outputs/{thumb.name}" if thumb.exists() else None,
+        })
+    return {"outputs": items}
+
+
+@app.get("/api/outputs/{filename}")
+def get_output_file(filename: str):
+    path = safe_resolve(OUTPUTS_DIR, filename)
+    if not path.exists() or not path.is_file():
+        raise HTTPException(404, "파일이 존재하지 않습니다.")
+    mt = "image/jpeg" if path.suffix.lower() in {".jpg", ".jpeg"} else "video/mp4"
+    return FileResponse(path, media_type=mt, filename=path.name)
+
+
+@app.delete("/api/outputs/{filename}")
+def delete_output_file(filename: str):
+    path = safe_resolve(OUTPUTS_DIR, filename)
+    if not path.exists():
+        raise HTTPException(404, "파일이 존재하지 않습니다.")
+    path.unlink()
+    thumb = path.with_suffix(".jpg")
+    if thumb.exists():
+        thumb.unlink(missing_ok=True)
+    return {"ok": True}
+
+
+# ---------- Render API ----------
+@app.post("/api/render")
+def render_short(req: RenderRequest):
+    task_id = req.task_id.strip() or f"rd_{uuid.uuid4().hex[:10]}"
+    set_progress(task_id, status="running", stage="준비 중", percent=1, eta_sec=None, message="렌더링 작업을 시작합니다...")
+
+    def _run():
+        try:
+            def _cb(stage: str, pct: float, eta: Optional[int], msg: str):
+                set_progress(task_id, stage=stage, percent=pct, eta_sec=eta, message=msg)
+
+            result = render_short_video(req, progress_cb=_cb)
+            set_progress(
+                task_id,
+                status="done",
+                stage="완료",
+                percent=100,
+                eta_sec=0,
+                message=f"제작 완료! ({ENCODER_LABELS.get(result['encoder'], result['encoder'])} · {result['size_mb']} MB)",
+                result=result,
+            )
+        except Exception as e:
+            set_progress(task_id, status="error", stage="오류", message="렌더링 실패", error=str(e))
+
+    threading.Thread(target=_run, daemon=True).start()
+    return {"task_id": task_id}
+
+
+app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="static")

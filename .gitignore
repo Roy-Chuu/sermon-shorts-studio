@@ -1,0 +1,32 @@
+# Secrets & local config (NEVER commit!)
+.env
+.env.*
+!.env.example
+config.json
+
+# Python / venv / build
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+release/
+*.spec
+.pytest_cache/
+
+# Heavy runtime data
+jobs/
+outputs/
+bin/
+bundle_assets/
+logos/*
+!logos/.gitkeep
+fonts/*.ttf
+fonts/*.otf
+fonts/*.ttc
+
+# OS files
+.DS_Store
+Thumbs.db
+*.log

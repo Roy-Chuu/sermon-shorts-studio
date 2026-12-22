@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>설교 숏츠 스튜디오 v4</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232e4a72'/%3E%3Crect x='27' y='12' width='10' height='40' rx='2' fill='%23f3c84b'/%3E%3Crect x='17' y='22' width='30' height='9' rx='2' fill='%23f3c84b'/%3E%3C/svg%3E" />
+  <!-- 상업적 무료 웹폰트 (Google Fonts OFL) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Black+Han+Sans&family=Do+Hyeon&family=East+Sea+Dokdo&family=Gowun+Batang:wght@400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@500;700;900&family=Song+Myung&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+  <!-- ================= 좌측 통합 설정 사이드바 ================= -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>✝ 설교 숏츠 스튜디오 <span class="ver-tag">v4</span></h1>
+      <span class="badge-spec">1080×1920 WYSIWYG</span>
+    </div>
+
+    <!-- 스타일 프리셋 바 (문구·자막·구간 100% 유지) -->
+    <div class="preset-bar">
+      <div class="preset-bar-top">
+        <span>🎨 스타일 프리셋 (디자인만 즉시 전환 · 자유 수정 가능)</span>
+        <span class="sub-note">✓ 문구·자막 유지</span>
+      </div>
+      <div class="preset-btns" id="presetBtnGroup">
+        <button class="p-btn split" type="button" data-preset="splitCleanHeader">3단 분할 클린 헤더</button>
+        <button class="p-btn coral" type="button" data-preset="coralBadge">코랄 뱃지 클래식</button>
+        <button class="p-btn rose" type="button" data-preset="roseEditorial">로즈 에디토리얼</button>
+        <button class="p-btn forest" type="button" data-preset="forestSerif">감성 명조 묵상형</button>
+        <button class="p-btn" type="button" data-preset="navyClassic">딥 네이비 밴드</button>
+        <button class="p-btn yellow" type="button" data-preset="yellowImpact">옐로우 임팩트</button>
+        <button class="p-btn" type="button" data-preset="blurCinema">16:9 블러 액자</button>
+        <button class="p-btn" type="button" data-preset="minimalBroadcast">모던 화이트 미니멀</button>
+      </div>
+      <div class="saved-preset-row">
+        <select id="myPresetSelect"><option value="">⭐ 저장된 내 프리셋 (0개)</option></select>
+        <button class="btn btn-sm" type="button" id="saveMyPresetBtn">+ 저장</button>
+        <button class="btn btn-sm btn-danger" type="button" id="deleteMyPresetBtn">삭제</button>
+      </div>
+    </div>
+
+    <!-- 5개 세부 제어 탭 -->
+    <nav class="tabs">
+      <button class="tab-btn active" type="button" data-tab="tab-source">1. 영상·구간</button>
+      <button class="tab-btn" type="button" data-tab="tab-text">2. 문구·강조</button>
+      <button class="tab-btn" type="button" data-tab="tab-typo">3. 폰트·자막</button>
+      <button class="tab-btn" type="button" data-tab="tab-layout">4. 화면·배치</button>
+      <button class="tab-btn" type="button" data-tab="tab-audio">5. BGM·출력</button>
+    </nav>
+
+    <div class="sidebar-content">
+
+      <!-- ===================================================== -->
+      <!-- TAB 1: 영상 입력 · 최근 목록 · 추천 5구간 · 자막 편집 -->
+      <!-- ===================================================== -->
+      <div id="tab-source" class="tab-pane active">
+        <div class="card">
+          <div class="card-title">
+            <span>▶ 설교 영상 분석 (원문 그대로 STT + AI 5구간 추천)</span>
+          </div>
+
+          <div class="source-mode-toggle">
+            <button type="button" class="mode-tab active" id="srcTabYt" onclick="setSourceMode('youtube')">유튜브 링크 분석</button>
+            <button type="button" class="mode-tab" id="srcTabFile" onclick="setSourceMode('upload')">내 PC MP4 직접 올리기</button>
+          </div>
+
+          <div id="srcPaneYt" class="field-group">
+            <label>유튜브 영상 URL</label>
+            <input type="text" id="ytUrl" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+
+          <div id="srcPaneFile" class="field-group" style="display:none;">
+            <label>로컬 설교 영상 (MP4 / MOV / MKV / WEBM)</label>
+            <input type="file" id="localVideoFile" accept=".mp4,.mov,.mkv,.webm,.m4v" />
+            <span class="val-hint">유튜브 봇 차단 걱정 없이 내 컴퓨터 영상으로 바로 분석합니다.</span>
+          </div>
+
+          <div class="row-2">
+            <div class="field-group">
+              <label>교회명 (하단 표기)</label>
+              <input type="text" id="churchName" placeholder="예: 은혜교회" />
+            </div>
+            <div class="field-group">
+              <label>목사님 성함</label>
+              <input type="text" id="pastorName" placeholder="예: 홍길동 목사" />
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div class="field-group">
+              <label>추천 최소 길이(초)</label>
+              <input type="number" id="minSec" value="40" min="15" max="180" />
+            </div>
+            <div class="field-group">
+              <label>추천 최대 길이(초)</label>
+              <input type="number" id="maxSec" value="90" min="20" max="240" />
+            </div>
+          </div>
+
+          <button class="btn btn-primary" type="button" id="analyzeBtn" onclick="startAnalyze()">
+            영상 분석 및 5구간 추천 시작
+          </button>
+
+          <div id="analyzeProg" class="prog-box">
+            <div class="prog-head">
+              <span id="anStage">준비 중...</span>
+              <span id="anPct">0%</span>
+            </div>
+            <div class="prog-track"><div id="anFill" class="prog-fill"></div></div>
+            <div class="prog-meta">
+              <span id="anMsg">작업을 시작합니다.</span>
+              <span id="anEta">계산 중...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 최근 분석한 설교 -->
+        <div class="card">
+          <div class="card-title">
+            <span>📂 최근 분석한 설교 목록</span>
+            <button class="btn btn-sm" type="button" onclick="loadRecentJobs()">새로고침</button>
+          </div>
+          <div id="recentJobs" style="display:flex; flex-direction:column; gap:6px;">불러오는 중...</div>
+        </div>
+
+        <!-- AI 추천 5구간 -->
+        <div class="card">
+          <div class="card-title">
+            <span>✨ AI 추천 하이라이트 5구간</span>
+            <span id="durBadge" class="val-hint">구간 선택 대기</span>
+          </div>
+          <div id="clipList" class="clip-list">
+            <div class="hint-box">영상을 분석하거나 위 목록에서 설교를 불러오면 추천 5구간이 표시됩니다.</div>
+          </div>
+
+          <div class="row-2" style="margin-top:4px;">
+            <div class="field-group">
+              <label>시작 초 <span class="val-hint" id="startFmt">00:00</span></label>
+              <div style="display:flex; gap:3px;">
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipStart', -1)">-1</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipStart', -0.1)">-.1</button>
+                <input type="number" step="0.1" id="clipStart" value="0" />
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipStart', 0.1)">+.1</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipStart', 1)">+1</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>종료 초 <span class="val-hint" id="endFmt">01:00</span></label>
+              <div style="display:flex; gap:3px;">
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipEnd', -1)">-1</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipEnd', -0.1)">-.1</button>
+                <input type="number" step="0.1" id="clipEnd" value="60" />
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipEnd', 0.1)">+.1</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipEnd', 1)">+1</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <button class="btn btn-sm" type="button" onclick="syncSubtitlesFromRange()">🔄 구간 자막 불러오기 (교정본 유지)</button>
+            <button class="btn btn-sm" type="button" onclick="autoSplitSubtitles()">✂ 짧게 자동 분할</button>
+          </div>
+        </div>
+
+        <!-- 원문 자막 타임라인 에디터 -->
+        <div class="card">
+          <div class="card-title">
+            <span>📝 원문 자막 타임라인 (수정 즉시 미리보기 반영)</span>
+            <button class="btn btn-sm" type="button" onclick="addSubRow()">+ 줄 추가</button>
+          </div>
+          <div id="subEditor" class="sub-editor"></div>
+        </div>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- TAB 2: 상단 뱃지/본문 · 리치 타이틀 · 하단 설교 정보 -->
+      <!-- ===================================================== -->
+      <div id="tab-text" class="tab-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>🏷 상단 소제목 / 성경 본문 (뱃지)</span>
+            <label class="chk"><input type="checkbox" id="badgeOn" checked /> 표시</label>
+          </div>
+          <input type="text" id="badgeText" placeholder="예: 누가복음 1:46-50 · 기다림이 힘든 이유" />
+          <div class="row-3">
+            <div class="field-group">
+              <label>뱃지 형태</label>
+              <select id="badgeStyle">
+                <option value="pill">둥근 뱃지</option>
+                <option value="rect">사각 형광 박스</option>
+                <option value="outline">테두리 텍스트</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label>정렬</label>
+              <select id="badgeAlign">
+                <option value="left">왼쪽</option>
+                <option value="center">가운데</option>
+                <option value="right">오른쪽</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label>둥글기 <span class="val-hint" id="badgeRadiusVal">8</span></label>
+              <input type="range" id="badgeRadius" min="0" max="36" value="8" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>📌 메인 타이틀 (Enter 줄바꿈 · 글자 드래그 후 강조)</span>
+            <label class="chk"><input type="checkbox" id="titleOn" checked /> 표시</label>
+          </div>
+          <textarea id="mainTitle" rows="3" placeholder="예: 응답이 늦어도&#10;{c}자리를 지켜라{/c}"></textarea>
+
+          <div class="inline-toolbar">
+            <button class="it-btn" type="button" data-wrap="{c}|{/c}"><span class="it-dot" id="accentDotPreview"></span>포인트색</button>
+            <button class="it-btn" type="button" data-wrap="{#eef0be}|{/}"><span class="it-dot" style="background:#eef0be;"></span>크림</button>
+            <button class="it-btn" type="button" data-wrap="{#facc15}|{/}"><span class="it-dot" style="background:#facc15;"></span>노랑</button>
+            <button class="it-btn" type="button" data-wrap="{#e89238}|{/}"><span class="it-dot" style="background:#e89238;"></span>앰버</button>
+            <button class="it-btn" type="button" data-wrap="{#5eead4}|{/}"><span class="it-dot" style="background:#5eead4;"></span>민트</button>
+            <button class="it-btn" type="button" data-wrap="{#f87171}|{/}"><span class="it-dot" style="background:#f87171;"></span>빨강</button>
+            <span style="display:inline-flex; align-items:center; gap:2px;">
+              <input type="color" id="customInlineColor" class="it-color-pick" value="#4a7ec7" />
+              <button class="it-btn" type="button" id="applyCustomColorBtn">색적용</button>
+            </span>
+            <button class="it-btn" type="button" data-wrap="{big}|{/big}">크게+</button>
+            <button class="it-btn" type="button" data-wrap="{sm}|{/sm}">작게-</button>
+            <button class="it-btn" type="button" data-wrap="{s}|{/s}"><s>취소선</s></button>
+            <button class="it-btn" type="button" data-wrap="{ds}|{/ds}"><s>이중선</s></button>
+            <button class="it-btn" type="button" data-wrap="{hl}|{/hl}">형광펜</button>
+            <button class="it-btn" type="button" data-wrap="{box}|{/box}">박스</button>
+            <button class="it-btn btn-danger" type="button" id="stripTagsBtn">서식지우기</button>
+          </div>
+          <div class="hint-box">
+            예) <code>{c}감사의{/c} 완성</code> · <code>{ds}{#eef0be}내 뜻{/}{/ds} 대신</code>처럼 중첩할 수 있습니다.
+            우측 9:16 캔버스에서 <strong>모든 텍스트·자막·로고를 마우스로 직접 드래그</strong>해 옮기세요!
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>⛪ 하단 설교 정보 표기 (자동 조합 · 줄바꿈 가능)</span>
+            <label class="chk"><input type="checkbox" id="footerOn" checked /> 표시</label>
+          </div>
+          <div class="row-2">
+            <div class="field-group">
+              <label>설교 날짜</label>
+              <input type="text" id="metaDate" placeholder="2026.12.20" oninput="composeFooter()" />
+            </div>
+            <div class="field-group">
+              <label>성경 본문</label>
+              <input type="text" id="metaScripture" placeholder="누가복음 1:46-50" oninput="composeFooter()" />
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field-group">
+              <label>원래 설교 제목</label>
+              <input type="text" id="metaSermonTitle" placeholder="예: 대대에 이르는도다" oninput="composeFooter()" />
+            </div>
+            <div class="field-group">
+              <label>교회명 · 설교자</label>
+              <input type="text" id="metaChurchPastor" placeholder="예: 은혜교회 · 홍길동 목사" oninput="composeFooter()" />
+            </div>
+          </div>
+          <div class="field-group">
+            <label>최종 하단 표기 (Enter 줄바꿈 지원)</label>
+            <textarea id="footerText" rows="2" placeholder="자동 조합된 문구가 표시됩니다"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- TAB 3: 폰트 (14종 무료폰트) · 타이틀 효과 · 자막 스타일 -->
+      <!-- ===================================================== -->
+      <div id="tab-typo" class="tab-pane">
+        <div class="card">
+          <div class="card-title"><span>메인 타이틀 폰트 &amp; 색상 (14종 무료 OFL)</span></div>
+          <div class="row-2">
+            <div class="field-group">
+              <label>타이틀 폰트 (WYSIWYG)</label>
+              <select id="titleFont">
+                <optgroup label="현대적·선명한 고딕">
+                  <option value="Pretendard">프리텐다드 (Pretendard)</option>
+                  <option value="Paperlogy">페이퍼로지 (Paperlogy)</option>
+                  <option value="GmarketSans">지마켓 산스 (Gmarket Sans)</option>
+                  <option value="SUITE">스위트 (SUITE)</option>
+                  <option value="Noto Sans KR">본고딕 (Noto Sans KR)</option>
+                </optgroup>
+                <optgroup label="임팩트·강렬한 제목용">
+                  <option value="Black Han Sans">검은고딕 (Black Han Sans)</option>
+                  <option value="Do Hyeon">배민 도현체 (Do Hyeon)</option>
+                  <option value="Jua">배민 주아체 (Jua)</option>
+                  <option value="Bagel Fat One">베이글팻원 (Bagel Fat One)</option>
+                </optgroup>
+                <optgroup label="명조·감성 서체">
+                  <option value="Noto Serif KR">본명조 (Noto Serif KR)</option>
+                  <option value="MaruBuri">네이버 마루부리 (MaruBuri)</option>
+                  <option value="Gowun Batang">고운바탕 (Gowun Batang)</option>
+                  <option value="Song Myung">송명체 (Song Myung)</option>
+                  <option value="East Sea Dokdo">독도체 (East Sea Dokdo)</option>
+                </optgroup>
+              </select>
+            </div>
+            <div class="field-group">
+              <label>굵기</label>
+              <select id="titleWeight">
+                <option value="900">900 (초굵게)</option>
+                <option value="800">800 (굵게)</option>
+                <option value="700">700 (볼드)</option>
+                <option value="500">500 (미디엄)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row-3">
+            <div class="field-group">
+              <label>크기 <span class="val-hint" id="titleSizeVal">96</span></label>
+              <input type="range" id="titleSize" min="44" max="156" value="96" />
+            </div>
+            <div class="field-group">
+              <label>행간 <span class="val-hint" id="lineHeightVal">1.15</span></label>
+              <input type="range" id="lineHeight" min="0.92" max="1.6" step="0.02" value="1.15" />
+            </div>
+            <div class="field-group">
+              <label>자간 <span class="val-hint" id="letterSpacingVal">-2</span></label>
+              <input type="range" id="letterSpacing" min="-12" max="14" value="-2" />
+            </div>
+          </div>
+
+          <div class="row-4">
+            <div class="field-group"><label>기본색</label><input type="color" id="titleColor" value="#4a7ec7" /></div>
+            <div class="field-group"><label>강조 {c}</label><input type="color" id="accentColor" value="#e89238" /></div>
+            <div class="field-group"><label>형광/박스</label><input type="color" id="hlColor" value="#f3c84b" /></div>
+            <div class="field-group"><label>정렬</label>
+              <select id="titleAlign">
+                <option value="center">가운데</option>
+                <option value="left">왼쪽</option>
+                <option value="right">오른쪽</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row-3">
+            <div class="field-group"><label>뱃지 배경</label><input type="color" id="badgeBg" value="#f3c84b" /></div>
+            <div class="field-group"><label>뱃지 글자</label><input type="color" id="badgeColor" value="#1e2430" /></div>
+            <div class="field-group">
+              <label>뱃지 크기 <span class="val-hint" id="badgeSizeVal">34</span></label>
+              <input type="range" id="badgeSize" min="20" max="60" value="34" />
+            </div>
+          </div>
+
+          <div class="row-3">
+            <label class="chk"><input type="checkbox" id="titleStrokeOn" checked /> 타이틀 외곽선</label>
+            <label class="chk"><input type="checkbox" id="titleShadowOn" checked /> 그림자</label>
+            <label class="chk"><input type="checkbox" id="titleGlowOn" /> 빛 번짐(Glow)</label>
+          </div>
+          <div class="row-4">
+            <div class="field-group">
+              <label>외곽선 <span class="val-hint" id="titleStrokeWVal">7</span></label>
+              <input type="range" id="titleStrokeW" min="1" max="18" value="7" />
+            </div>
+            <div class="field-group"><label>외곽선색</label><input type="color" id="titleStrokeColor" value="#ffffff" /></div>
+            <div class="field-group">
+              <label>그림자 <span class="val-hint" id="titleShadowBlurVal">14</span></label>
+              <input type="range" id="titleShadowBlur" min="0" max="40" value="14" />
+            </div>
+            <div class="field-group">
+              <label>진하기 <span class="val-hint" id="titleShadowAlphaVal">45%</span></label>
+              <input type="range" id="titleShadowAlpha" min="0" max="100" value="45" />
+            </div>
+          </div>
+          <div class="row-3" id="titleGlowOpts">
+            <div class="field-group"><label>글로우 색</label><input type="color" id="titleGlowColor" value="#facc15" /></div>
+            <div class="field-group">
+              <label>강도 <span class="val-hint" id="titleGlowBlurVal">20</span></label>
+              <input type="range" id="titleGlowBlur" min="4" max="48" value="20" />
+            </div>
+            <div class="field-group">
+              <label>취소선 두께 <span class="val-hint" id="strikeWidthVal">5</span></label>
+              <input type="range" id="strikeWidth" min="2" max="12" value="5" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 음성 자막 스타일 (FFmpeg ASS 연동) -->
+        <div class="card">
+          <div class="card-title">
+            <span>💬 설교 음성 자막 스타일 (FFmpeg ASS 1:1 매칭)</span>
+            <label class="chk"><input type="checkbox" id="capOn" checked /> 자막 표시</label>
+          </div>
+          <div class="row-2">
+            <div class="field-group">
+              <label>자막 폰트 (설치/폰트팩 적용)</label>
+              <select id="capFont">
+                <option value="Malgun Gothic">맑은 고딕 (Windows 기본)</option>
+                <option value="Apple SD Gothic Neo">Apple SD Gothic Neo (Mac 기본)</option>
+                <option value="Pretendard">프리텐다드 (Pretendard)</option>
+                <option value="Noto Sans KR">본고딕 (Noto Sans KR)</option>
+                <option value="GmarketSans">지마켓 산스 (GmarketSans)</option>
+                <option value="Paperlogy">페이퍼로지 (Paperlogy)</option>
+                <option value="NanumGothic">나눔고딕</option>
+                <option value="Noto Serif KR">본명조 (Noto Serif KR)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label>한 줄 최대 글자수 <span class="val-hint" id="capMaxCharsVal">18자</span></label>
+              <input type="range" id="capMaxChars" min="10" max="28" value="18" />
+            </div>
+          </div>
+          <div class="row-3">
+            <div class="field-group">
+              <label>자막 크기 <span class="val-hint" id="capSizeVal">50</span></label>
+              <input type="range" id="capSize" min="28" max="96" value="50" />
+            </div>
+            <div class="field-group"><label>글자색</label><input type="color" id="capColor" value="#ffffff" /></div>
+            <div class="field-group"><label>외곽선 색</label><input type="color" id="capStrokeColor" value="#121212" /></div>
+          </div>
+          <div class="row-3">
+            <label class="chk"><input type="checkbox" id="capBold" checked /> 굵게</label>
+            <label class="chk"><input type="checkbox" id="capItalic" /> 기울이기</label>
+            <select id="subBgMode">
+              <option value="box">글자 박스형</option>
+              <option value="band">가로 전체 띠</option>
+              <option value="none">배경 없음</option>
+            </select>
+          </div>
+          <div class="row-3">
+            <div class="field-group">
+              <label>외곽선 두께 <span class="val-hint" id="capStrokeWVal">3</span></label>
+              <input type="range" id="capStrokeW" min="0" max="10" step="0.5" value="3" />
+            </div>
+            <div class="field-group">
+              <label>그림자 <span class="val-hint" id="capShadowVal">1.5</span></label>
+              <input type="range" id="capShadow" min="0" max="6" step="0.5" value="1.5" />
+            </div>
+            <div class="field-group">
+              <label>위치 빠른선택</label>
+              <select id="subPosPreset" onchange="applySubPosPreset(this.value)">
+                <option value="custom">직접 조절</option>
+                <option value="top">상단 (30%)</option>
+                <option value="middle">중앙 (54%)</option>
+                <option value="bottom" selected>하단 (79%)</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-3">
+            <div class="field-group"><label>배경색</label><input type="color" id="capBoxColor" value="#1f2227" /></div>
+            <div class="field-group">
+              <label>배경 불투명 <span class="val-hint" id="capBoxAlphaVal">76%</span></label>
+              <input type="range" id="capBoxAlpha" min="15" max="100" value="76" />
+            </div>
+            <div class="field-group" id="bandHWrap">
+              <label>띠 높이 <span class="val-hint" id="subBandHVal">210</span></label>
+              <input type="range" id="subBandH" min="100" max="460" step="10" value="210" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- TAB 4: 화면 레이아웃 (크롭/블러/3단분할) · 배치 · 로고 -->
+      <!-- ===================================================== -->
+      <div id="tab-layout" class="tab-pane">
+        <div class="card">
+          <div class="card-title"><span>🎬 9:16 영상 레이아웃 &amp; 프레이밍</span></div>
+          <div class="row-2">
+            <div class="field-group">
+              <label>화면 비율 처리</label>
+              <select id="layout">
+                <option value="split">3단 분할 (상단 헤더 + 중앙 영상 + 하단 바)</option>
+                <option value="crop">세로 9:16 꽉 차게 크롭</option>
+                <option value="blur">16:9 원본 중앙 + 블러 배경</option>
+              </select>
+            </div>
+            <div class="field-group" id="blurStrengthWrap">
+              <label>배경 블러 강도 <span class="val-hint" id="blurStrengthVal">24</span></label>
+              <input type="range" id="blurStrength" min="5" max="45" value="24" />
+            </div>
+          </div>
+
+          <!-- 3단 분할 전용 설정 -->
+          <div id="splitOpts" style="display:flex; flex-direction:column; gap:8px; padding-top:6px; border-top:1px dashed #2a3954;">
+            <div style="font-size:11px; font-weight:700; color:#fef08a;">📐 3단 분할 헤더·하단 바 설정</div>
+            <div class="row-2">
+              <div class="field-group">
+                <label>상단 헤더 높이 <span class="val-hint" id="splitTopPctVal">19%</span></label>
+                <input type="range" id="splitTopPct" min="10" max="32" step="0.5" value="19" />
+              </div>
+              <div class="field-group">
+                <label>하단 바 높이 <span class="val-hint" id="splitBottomPctVal">17%</span></label>
+                <input type="range" id="splitBottomPct" min="10" max="28" step="0.5" value="17" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field-group"><label>상단 헤더 배경색</label><input type="color" id="splitTopColor" value="#efece6" /></div>
+              <div class="field-group"><label>하단 바 배경색</label><input type="color" id="splitBottomColor" value="#2e4a72" /></div>
+            </div>
+            <div class="row-2">
+              <label class="chk"><input type="checkbox" id="splitTextureOn" checked /> 상단 은은한 종이/스톤 질감</label>
+              <label class="chk"><input type="checkbox" id="splitDividerOn" checked /> 경계 구분선 표시</label>
+            </div>
+          </div>
+
+          <div class="row-3">
+            <div class="field-group">
+              <label>영상 확대 <span class="val-hint" id="videoZoomVal">100%</span></label>
+              <input type="range" id="videoZoom" min="100" max="200" value="100" />
+            </div>
+            <div class="field-group">
+              <label>좌우 이동 <span class="val-hint" id="videoPanXVal">0%</span></label>
+              <input type="range" id="videoPanX" min="-100" max="100" value="0" />
+            </div>
+            <div class="field-group">
+              <label>상하 이동 <span class="val-hint" id="videoPanYVal">0%</span></label>
+              <input type="range" id="videoPanY" min="-100" max="100" value="0" />
+            </div>
+          </div>
+          <div class="row-3">
+            <div class="field-group">
+              <label>밝기 <span class="val-hint" id="videoBrightnessVal">-0.02</span></label>
+              <input type="range" id="videoBrightness" min="-0.35" max="0.25" step="0.01" value="-0.02" />
+            </div>
+            <div class="field-group">
+              <label>대비 <span class="val-hint" id="videoContrastVal">1.03</span></label>
+              <input type="range" id="videoContrast" min="0.8" max="1.35" step="0.01" value="1.03" />
+            </div>
+            <div class="field-group">
+              <label>채도 <span class="val-hint" id="videoSaturationVal">1.00</span></label>
+              <input type="range" id="videoSaturation" min="0.5" max="1.5" step="0.02" value="1.0" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>🌫 상·하단 가독성 그라데이션 &amp; 내부 프레임</span>
+            <label class="chk"><input type="checkbox" id="vignetteOn" /> 사용</label>
+          </div>
+          <div class="row-3">
+            <div class="field-group"><label>그라데이션 색</label><input type="color" id="vignetteColor" value="#121418" /></div>
+            <div class="field-group">
+              <label>상단 진하기 <span class="val-hint" id="vigTopVal">68%</span></label>
+              <input type="range" id="vigTop" min="0" max="95" value="68" />
+            </div>
+            <div class="field-group">
+              <label>하단 진하기 <span class="val-hint" id="vigBottomVal">72%</span></label>
+              <input type="range" id="vigBottom" min="0" max="95" value="72" />
+            </div>
+          </div>
+          <div class="row-3">
+            <label class="chk" style="margin-top:14px;"><input type="checkbox" id="frameOn" /> 내부 테두리</label>
+            <div class="field-group"><label>테두리 색</label><input type="color" id="frameColor" value="#ffffff" /></div>
+            <div class="field-group">
+              <label>투명도 <span class="val-hint" id="frameAlphaVal">40%</span></label>
+              <input type="range" id="frameAlpha" min="10" max="100" value="40" />
+            </div>
+          </div>
+        </div>
+
+        <details class="sub-acc" open>
+          <summary><span>📐 요소별 좌표·크기 조절 (캔버스 직접 드래그 연동)</span></summary>
+          <div class="acc-body">
+            <div class="row-2">
+              <div class="field-group">
+                <label>상단 뱃지 X <span class="val-hint" id="badgeXVal">64</span></label>
+                <input type="range" id="badgeX" min="30" max="1050" value="64" />
+              </div>
+              <div class="field-group">
+                <label>상단 뱃지 Y <span class="val-hint" id="badgeYVal">258</span></label>
+                <input type="range" id="badgeY" min="60" max="1650" value="258" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field-group">
+                <label>메인 타이틀 Y <span class="val-hint" id="titleYVal">102</span></label>
+                <input type="range" id="titleY" min="40" max="1600" value="102" />
+              </div>
+              <div class="field-group">
+                <label>음성 자막 Y <span class="val-hint" id="capYVal">1515</span></label>
+                <input type="range" id="capY" min="200" max="1800" value="1515" />
+              </div>
+            </div>
+            <div class="row-3">
+              <div class="field-group">
+                <label>하단 표기 Y <span class="val-hint" id="footerYVal">1755</span></label>
+                <input type="range" id="footerY" min="200" max="1860" value="1755" />
+              </div>
+              <div class="field-group">
+                <label>하단 크기 <span class="val-hint" id="footerSizeVal">30</span></label>
+                <input type="range" id="footerSize" min="18" max="54" value="30" />
+              </div>
+              <div class="field-group"><label>하단 글자색</label><input type="color" id="footerColor" value="#e8eef7" /></div>
+            </div>
+          </div>
+        </details>
+
+        <div class="card">
+          <div class="card-title">
+            <span>⛪ 교회 로고 (PNG/JPG 업로드 · 드래그 이동)</span>
+            <label class="chk"><input type="checkbox" id="logoOn" /> 표시</label>
+          </div>
+          <div class="flex-row">
+            <input type="file" id="logoUpload" accept=".png,.jpg,.jpeg,.webp" style="display:none;" onchange="uploadLogoFile(this)" />
+            <button class="btn btn-sm" type="button" onclick="document.getElementById('logoUpload').click()">+ 로고 올리기</button>
+            <button class="btn btn-sm" type="button" onclick="snapLogo('tl')">좌상</button>
+            <button class="btn btn-sm" type="button" onclick="snapLogo('tc')">상단중앙</button>
+            <button class="btn btn-sm" type="button" onclick="snapLogo('tr')">우상</button>
+            <button class="btn btn-sm" type="button" onclick="snapLogo('bc')">하단중앙</button>
+            <button class="btn btn-sm" type="button" onclick="snapLogo('br')">우하</button>
+            <button class="btn btn-sm btn-danger" type="button" onclick="clearLogoSelection()">숨김</button>
+          </div>
+          <div id="logoQuickStrip" class="asset-quick-strip"></div>
+          <div class="row-4">
+            <div class="field-group"><label>X <span class="val-hint" id="logoXVal">490</span></label><input type="range" id="logoX" min="0" max="1000" value="490" /></div>
+            <div class="field-group"><label>Y <span class="val-hint" id="logoYVal">1660</span></label><input type="range" id="logoY" min="0" max="1820" value="1660" /></div>
+            <div class="field-group"><label>크기 <span class="val-hint" id="logoSizeVal">72</span></label><input type="range" id="logoSize" min="28" max="240" value="72" /></div>
+            <div class="field-group"><label>투명도 <span class="val-hint" id="logoOpacityVal">92%</span></label><input type="range" id="logoOpacity" min="10" max="100" value="92" /></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- TAB 5: 저작권 프리 BGM 6곡 · 아웃트로 · 썸네일 · 출력 -->
+      <!-- ===================================================== -->
+      <div id="tab-audio" class="tab-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>🎵 배경음악(BGM) · 기본 저작권 프리 워십 6곡 내장</span>
+            <button class="btn btn-xs" type="button" onclick="document.getElementById('bgmUpload').click()">+ 내 BGM</button>
+            <input type="file" id="bgmUpload" accept=".mp3,.wav,.m4a,.ogg" style="display:none;" onchange="uploadBgmFile(this)" />
+          </div>
+          <div class="field-group">
+            <label>배경음악 선택</label>
+            <select id="bgmFile"><option value="">배경음악 없음</option></select>
+          </div>
+          <div id="bgmMetaBox" class="bgm-card-info" style="display:none;"></div>
+          <div class="flex-row">
+            <div class="field-group" style="flex:1;">
+              <label>BGM 볼륨 (미리듣기 즉시 반영) <span class="val-hint" id="bgmVolumeVal">12%</span></label>
+              <input type="range" id="bgmVolume" min="0" max="50" value="12" />
+            </div>
+            <button class="btn btn-sm" type="button" id="bgmAuditionBtn" onclick="toggleBgmAudition()" style="margin-top:16px;">♪ BGM 단독 듣기</button>
+            <button class="btn btn-sm btn-emerald" type="button" onclick="recommendBgmVolume()" style="margin-top:16px;">자동 볼륨 추천</button>
+          </div>
+          <div id="bgmRecInfo" class="val-hint"></div>
+          <div class="row-2">
+            <label class="chk"><input type="checkbox" id="bgmDucking" /> 오디오 덕킹 (말씀 시 BGM 감쇄)</label>
+            <label class="chk"><input type="checkbox" id="voiceLoudnorm" checked /> 음성 평준화 (-16 LUFS)</label>
+          </div>
+          <div class="row-2">
+            <div class="field-group">
+              <label>BGM 페이드 인 <span class="val-hint" id="bgmFadeInVal">1.2s</span></label>
+              <input type="range" id="bgmFadeIn" min="0" max="4" step="0.2" value="1.2" />
+            </div>
+            <div class="field-group">
+              <label>끝부분 페이드 아웃 <span class="val-hint" id="fadeOutSecVal">1.2s</span></label>
+              <input type="range" id="fadeOutSec" min="0.4" max="3.5" step="0.1" value="1.2" />
+            </div>
+          </div>
+          <label class="chk"><input type="checkbox" id="fadeOut" checked /> 영상·음성 끝부분 자연스럽게 페이드 아웃</label>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>🏁 마무리 화면 (아웃트로 · 단일 패스 결합)</span>
+            <label class="chk"><input type="checkbox" id="outroEnabled" /> 사용</label>
+          </div>
+          <div id="outroOpts" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="row-3">
+              <div class="field-group">
+                <label>길이 <span class="val-hint" id="outroDurationVal">2.5s</span></label>
+                <input type="range" id="outroDuration" min="1.5" max="5.0" step="0.5" value="2.5" />
+              </div>
+              <div class="field-group"><label>배경색</label><input type="color" id="outroBgColor" value="#1e2d44" /></div>
+              <div class="field-group"><label>글자색</label><input type="color" id="outroTextColor" value="#ffffff" /></div>
+            </div>
+            <div class="field-group">
+              <label>마무리 문구 (Enter 줄바꿈)</label>
+              <textarea id="outroText" rows="2" placeholder="함께 예배드립니다&#10;주님의 이름으로 축복합니다"></textarea>
+            </div>
+            <div class="flex-row">
+              <label class="chk"><input type="checkbox" id="outroUseLogo" checked /> 선택된 교회 로고 포함</label>
+              <button class="btn btn-sm" type="button" id="outroPreviewBtn" onclick="toggleOutroPreview()">아웃트로 미리보기</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>🖼 썸네일 · 화질 · 인코더 · 가이드</span></div>
+          <div class="row-2">
+            <div class="field-group">
+              <label>결과물 화질 (비트레이트 상한 적용)</label>
+              <select id="quality"></select>
+            </div>
+            <div class="field-group">
+              <label>렌더링 장치 (실측 감지)</label>
+              <select id="encoder"><option value="auto">자동 감지 (추천)</option></select>
+            </div>
+          </div>
+          <div class="flex-row">
+            <button class="btn btn-sm" type="button" onclick="captureThumbTime()">📸 현재 재생 시점 썸네일로 지정</button>
+            <span id="thumbTimeInfo" class="val-hint">기본 (1.5초)</span>
+          </div>
+          <div class="row-2">
+            <label class="chk"><input type="checkbox" id="thumbCleanNoSub" checked /> 자막 없는 클린 썸네일 저장</label>
+            <label class="chk"><input type="checkbox" id="safeZoneOn" checked /> 유튜브 안전영역 가이드</label>
+            <label class="chk"><input type="checkbox" id="dragGuideOn" checked /> 드래그 대상 테두리</label>
+            <label class="chk"><input type="checkbox" id="snapGuideOn" checked /> 중앙 자석 스냅 가이드</label>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- ================= 우측 9:16 캔버스 워크스페이스 ================= -->
+  <main class="workspace">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="history-group">
+          <button class="btn btn-xs" type="button" id="undoBtn" disabled>↩</button>
+          <button class="btn btn-xs" type="button" id="redoBtn" disabled>↪</button>
+          <span class="history-badge" id="historyBadge">1/1</span>
+        </div>
+        <span class="mode-pill" id="sysBadge">환경 확인 중...</span>
+        <span class="job-pill" id="currentJobTitle">불러온 설교 없음</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-sm btn-warn-dot" type="button" id="openSettingsBtn" onclick="openSettingsModal()">⚙ API 키·엔진 설정</button>
+        <button class="btn btn-sm btn-emerald" type="button" onclick="openLibraryModal()">📁 보관함</button>
+        <button class="btn btn-sm" type="button" onclick="exportSettingsJson()">백업</button>
+        <button class="btn btn-sm" type="button" onclick="document.getElementById('importJsonInput').click()">복원</button>
+        <input type="file" id="importJsonInput" accept=".json" style="display:none;" />
+        <button class="btn btn-sm btn-danger" type="button" onclick="resetDesign()">초기화</button>
+      </div>
+    </div>
+
+    <div class="canvas-stage">
+      <div class="stage-wrapper" id="stageWrapper">
+        <div class="video-layer">
+          <video id="previewVideoBg" muted playsinline></video>
+          <video id="previewVideo" playsinline></video>
+        </div>
+        <canvas id="overlayCanvas" width="1080" height="1920"></canvas>
+      </div>
+
+      <audio id="bgmAudio" loop></audio>
+
+      <div class="player-bar">
+        <button class="btn btn-xs btn-emerald" type="button" id="playToggleBtn" onclick="togglePreviewPlay()">▶ 미리 재생</button>
+        <input type="range" id="clipScrubber" min="0" max="60" step="0.1" value="0" />
+        <span class="time-readout" id="timeReadout">00:00 / 01:00</span>
+      </div>
+
+      <div class="helper-bar">
+        <span id="dragStatusText">캔버스 요소를 드래그해 이동하세요 · Space 재생/정지</span>
+        <div class="nudge-pad">
+          <span class="nudge-target" id="nudgeTargetLabel">타이틀</span>
+          <button class="nudge-btn" type="button" data-nudge="0,-1">▲</button>
+          <button class="nudge-btn" type="button" data-nudge="-1,0">◀</button>
+          <button class="nudge-btn" type="button" data-nudge="1,0">▶</button>
+          <button class="nudge-btn" type="button" data-nudge="0,1">▼</button>
+          <button class="nudge-step-btn" type="button" id="nudgeStepToggle">4px</button>
+        </div>
+      </div>
+
+      <div class="render-dock">
+        <div class="render-dock-row">
+          <button class="btn btn-coral" type="button" id="renderBtn" onclick="renderVideo()">
+            🎬 1080×1920 MP4 숏츠 제작하기
+          </button>
+          <button class="btn" type="button" onclick="saveCurrentAsMyDefault()">기본값 기억</button>
+        </div>
+        <div id="renderProg" class="prog-box">
+          <div class="prog-head">
+            <span id="rdStage">준비 중...</span>
+            <span id="rdPct">0%</span>
+          </div>
+          <div class="prog-track"><div id="rdFill" class="prog-fill"></div></div>
+          <div class="prog-meta">
+            <span id="rdMsg">렌더링을 시작합니다.</span>
+            <span id="rdEta">남은 시간 계산 중...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= 모달 1: API 키 온보딩 & 필수 엔진 설정 ================= -->
+  <div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this) closeSettingsModal()">
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h2>⚙ API 키 · 필수 엔진 설정 (초보자 1분 가이드)</h2>
+        <button class="btn btn-sm btn-danger" type="button" onclick="closeSettingsModal()">닫기</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="modal-tab-btn active" type="button" data-mtab="mtab-keys">1. API 키 설정 (쉬운 안내)</button>
+        <button class="modal-tab-btn" type="button" data-mtab="mtab-engines">2. 필수 엔진 · 폰트 · 폴더</button>
+      </div>
+      <div class="modal-body">
+        <!-- Tab 1: API Keys -->
+        <div id="mtab-keys" class="modal-tab-pane active">
+          <div style="font-size:12px; color:#cbd5e1; line-height:1.5;">
+            처음 사용하시나요? <strong>API 키 1개(Gemini)만 있어도 바로 전체 기능</strong>을 쓸 수 있습니다!
+            더 빠른 속도(1시간 설교 20초 분석)가 필요할 때만 Groq 무료 키를 추가로 넣으세요.
+          </div>
+
+          <div class="mode-card-grid">
+            <div class="mode-card active" id="modeCard1Key" onclick="selectKeyMode('gemini')">
+              <span class="mc-badge">🌟 추천 · 초보자 간편 시작</span>
+              <h4>API 키 1개만 쓰기 (Gemini 단독)</h4>
+              <p>구글 계정 하나로 1분 만에 무료 발급! 카드 등록 없이 음성 인식 + 5구간 추천 + 오타 교정을 한 번에 처리합니다.</p>
+            </div>
+            <div class="mode-card" id="modeCard2Key" onclick="selectKeyMode('groq')">
+              <span class="mc-badge">⚡ 초고속 정밀 모드</span>
+              <h4>API 키 2개 쓰기 (Gemini + Groq)</h4>
+              <p>1시간 설교도 약 20~30초 만에 초고속 변환하고, 0.05초 단어별 타임스탬프로 1줄/2줄 자막 싱크가 극대화됩니다.</p>
+            </div>
+          </div>
+
+          <!-- Gemini Key -->
+          <div class="card">
+            <div class="card-title">
+              <span>① Google Gemini API 키 (필수 · AIza...로 시작)</span>
+              <a class="btn btn-xs btn-emerald" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">발급 페이지 열기 ↗</a>
+            </div>
+            <input type="password" id="cfgGeminiKey" placeholder="이미 저장됨 (변경할 때만 새로 입력)" autocomplete="off" />
+            <div id="cfgGeminiMasked" class="val-hint"></div>
+            <div id="cfgGeminiTestRes" class="key-status"></div>
+            <details class="sub-acc">
+              <summary><span>❓ Gemini 키 3단계 무료 발급 방법 보기</span></summary>
+              <div class="acc-body" style="font-size:11.5px; color:#cbd5e1; line-height:1.55;">
+                <div>1. 위 <strong>[발급 페이지 열기 ↗]</strong>를 클릭해 구글 계정으로 로그인합니다.</div>
+                <div>2. 화면 우측 상단(또는 좌측 메뉴)의 <strong>Create API key (API 키 만들기)</strong>를 누릅니다.</div>
+                <div>3. 만들어진 <code>AIza...</code> 문자열을 복사해 위 입력칸에 붙여넣고 아래 <strong>[연결 테스트]</strong>를 누르면 끝! (무료 티어 제공, 카드 등록 불필요)</div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Groq Key -->
+          <div class="card" id="groqKeyCard">
+            <div class="card-title">
+              <span>② Groq API 키 (선택 · 초고속 모드용 · gsk_...로 시작)</span>
+              <a class="btn btn-xs" href="https://console.groq.com/keys" target="_blank" rel="noopener">발급 페이지 열기 ↗</a>
+            </div>
+            <input type="password" id="cfgGroqKey" placeholder="간편 모드에서는 비워두셔도 됩니다" autocomplete="off" />
+            <div id="cfgGroqMasked" class="val-hint"></div>
+            <div id="cfgGroqTestRes" class="key-status"></div>
+            <details class="sub-acc">
+              <summary><span>❓ Groq 무료 키 3단계 발급 방법 보기</span></summary>
+              <div class="acc-body" style="font-size:11.5px; color:#cbd5e1; line-height:1.55;">
+                <div>1. <strong>[발급 페이지 열기 ↗]</strong>를 눌러 구글 계정으로 간편 로그인합니다.</div>
+                <div>2. 좌측 메뉴 <strong>API Keys → Create API Key</strong>를 누르고 이름(예: <code>sermon</code>)을 입력합니다.</div>
+                <div>3. 생성된 <code>gsk_...</code> 키를 복사해 붙여넣으세요. (무료 한도로 매주 주일설교 수십 편 처리 가능)</div>
+              </div>
+            </details>
+          </div>
+
+          <div class="row-3">
+            <div class="field-group">
+              <label>음성 인식(STT) 엔진</label>
+              <select id="cfgSttEngine">
+                <option value="auto">자동 (Groq 있으면 우선 · 없으면 Gemini)</option>
+                <option value="gemini">Gemini 단독 (키 1개)</option>
+                <option value="groq">Groq Whisper (초고속)</option>
+                <option value="local_whisper">로컬 Whisper (오프라인 무료)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label>Gemini 모델 선택</label>
+              <select id="cfgGeminiModel">
+                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (기본 · 저비용)</option>
+                <option value="gemini-3.8-flash">Gemini 3.8 Flash (고정밀 추천)</option>
+                <option value="gemini-3.6-flash">Gemini 3.6 Flash (안정 예비)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label>추론 강도 (Thinking)</label>
+              <select id="cfgThinkingLevel">
+                <option value="LOW">LOW (추천 · 균형)</option>
+                <option value="MEDIUM">MEDIUM (정교한 교정)</option>
+                <option value="MINIMAL">MINIMAL (초고속)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div class="field-group"><label>기본 교회명 (자동 입력)</label><input type="text" id="cfgDefaultChurch" placeholder="예: 은혜교회" /></div>
+            <div class="field-group"><label>기본 설교자 성함 (자동 입력)</label><input type="text" id="cfgDefaultPastor" placeholder="예: 홍길동 목사" /></div>
+          </div>
+
+          <div class="flex-row" style="justify-content:flex-end;">
+            <button class="btn" type="button" onclick="runKeyTest()">🔍 연결 테스트 (무료)</button>
+            <button class="btn btn-emerald" type="button" onclick="saveSettingsConfig()">💾 설정 저장</button>
+          </div>
+          <div id="cfgPathHint" class="val-hint"></div>
+        </div>
+
+        <!-- Tab 2: Engines & Folders -->
+        <div id="mtab-engines" class="modal-tab-pane">
+          <div id="engineStatusList" style="display:flex; flex-direction:column; gap:8px;">불러오는 중...</div>
+          <div id="engineProg" class="prog-box">
+            <div class="prog-head"><span id="engStage">설치 중...</span><span id="engPct">0%</span></div>
+            <div class="prog-track"><div id="engFill" class="prog-fill"></div></div>
+            <div class="prog-meta"><span id="engMsg"></span><span></span></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>📂 내 데이터 폴더 바로 열기 (업데이트해도 유지됨)</span></div>
+            <div class="flex-row">
+              <button class="btn btn-sm" type="button" onclick="openAppFolder('bgm')">🎵 BGM 폴더 열기</button>
+              <button class="btn btn-sm" type="button" onclick="openAppFolder('fonts')">🔤 자막 폰트 폴더 열기</button>
+              <button class="btn btn-sm" type="button" onclick="openAppFolder('logos')">⛪ 로고 폴더 열기</button>
+              <button class="btn btn-sm" type="button" onclick="openAppFolder('outputs')">🎬 완성 숏츠 폴더 열기</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 2: 영상보관함 ================= -->
+  <div class="modal-backdrop" id="libraryModal" onclick="if(event.target===this) closeLibraryModal()">
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h2>📁 제작 완료된 숏츠 보관함</h2>
+        <div class="flex-row">
+          <button class="btn btn-sm" type="button" onclick="loadOutputs()">새로고침</button>
+          <button class="btn btn-sm btn-danger" type="button" onclick="closeLibraryModal()">닫기</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="outputGrid" class="out-grid">불러오는 중...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 3: 내 프리셋 저장 ================= -->
+  <div class="modal-backdrop" id="savePresetModal" onclick="if(event.target===this) closeSavePresetModal()">
+    <div class="modal-box modal-sm">
+      <div class="modal-header">
+        <h2>⭐ 나만의 스타일 프리셋 저장</h2>
+        <button class="btn btn-sm btn-danger" type="button" onclick="closeSavePresetModal()">닫기</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-group">
+          <label>프리셋 이름 (문구/자막 제외, 디자인·BGM·아웃트로 설정 저장)</label>
+          <input type="text" id="newPresetName" placeholder="예: 주일오전 클린형, 청년부 EP 스타일" />
+        </div>
+        <div class="flex-row" style="justify-content:flex-end;">
+          <button class="btn" type="button" onclick="closeSavePresetModal()">취소</button>
+          <button class="btn btn-emerald" type="button" onclick="confirmSavePreset()">저장하기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">저장되었습니다!</div>
+  <script src="./app.js"></script>
+</body>
+</html>

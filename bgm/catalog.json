@@ -1,0 +1,62 @@
+[
+  {
+    "filename": "01_은혜의_새벽_피아노.mp3",
+    "title": "은혜의 새벽 피아노",
+    "mood": "묵상 · 위로 · 새벽기도",
+    "bpm": 64,
+    "key": "C Major",
+    "duration_sec": 114.5,
+    "description": "따뜻한 그랜드 피아노 아르페지오와 잔잔한 패드가 조화를 이루는 대표 묵상 BGM",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
+  },
+  {
+    "filename": "02_깊은_기도_앰비언트.mp3",
+    "title": "깊은 기도 앰비언트",
+    "mood": "기도 · 경배 · 부드러운 말씀",
+    "bpm": 58,
+    "key": "Eb Major",
+    "duration_sec": 113.1,
+    "description": "풍성한 워십 패드와 느린 스트링 위로 피아노가 여백 있게 흐르는 깊은 기도용 배경음",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
+  },
+  {
+    "filename": "03_소망의_아침_스트링피아노.mp3",
+    "title": "소망의 아침 스트링 피아노",
+    "mood": "소망 · 축복 · 감사",
+    "bpm": 70,
+    "key": "D Major",
+    "duration_sec": 106.1,
+    "description": "밝은 8분음표 피아노와 따뜻한 스트링·첼로가 희망찬 말씀을 받쳐주는 곡",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
+  },
+  {
+    "filename": "04_십자가_묵상_첼로피아노.mp3",
+    "title": "십자가 묵상 첼로 피아노",
+    "mood": "회개 · 고난 · 십자가 묵상",
+    "bpm": 62,
+    "key": "A minor → C",
+    "duration_sec": 110.2,
+    "description": "담담한 단조 피아노에서 은혜로운 장조로 풀리며 첼로 선율이 감싸는 깊은 묵상곡",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
+  },
+  {
+    "filename": "05_말씀의_확신_시네마틱.mp3",
+    "title": "말씀의 확신 시네마틱",
+    "mood": "선포 · 도전 · 클라이맥스",
+    "bpm": 74,
+    "key": "F Major",
+    "duration_sec": 110.4,
+    "description": "점진적으로 고조되는 피아노와 웅장한 스트링이 힘 있는 선포 구간에 어울리는 곡",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
+  },
+  {
+    "filename": "06_평안한_동행_워십EP.mp3",
+    "title": "평안한 동행 워십 EP",
+    "mood": "청년부 · 일상 묵상 · 공감",
+    "bpm": 68,
+    "key": "G Major",
+    "duration_sec": 108.2,
+    "description": "부드러운 일렉트릭 피아노와 나일론 기타 하모닉스가 어우러진 모던 워십 언더스코어",
+    "license": "Original AI/Procedural Composition (Copyright-Free)"
+  }
+]
