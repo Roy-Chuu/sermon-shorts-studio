@@ -24,6 +24,12 @@ python3 scripts/fetch_bundle_assets.py
 rm -rf build dist
 mkdir -p build release
 
+# Stage binaries: keep yt-dlp as opaque .gz so PyInstaller's macOS BUNDLE signing
+# does not corrupt yt-dlp_macos's appended PyInstaller PKG archive on Intel x86_64.
+mkdir -p build/mac_bundled_bin
+cp bundle_assets/bin/ffmpeg bundle_assets/bin/ffprobe bundle_assets/bin/deno build/mac_bundled_bin/
+gzip -c bundle_assets/bin/yt-dlp > build/mac_bundled_bin/yt-dlp.gz
+
 # Generate macOS .icns icon from 1024x1024 PNG
 ICONSET="build/app_icon.iconset"
 mkdir -p "$ICONSET"
@@ -44,7 +50,7 @@ pyinstaller --noconfirm --onedir --windowed --name "SermonShortsStudio" \
   --osx-bundle-identifier "com.sermonshorts.studio" \
   --add-data "static:static" \
   --add-data "bgm:bgm" \
-  --add-data "bundle_assets/bin:bundled_bin" \
+  --add-data "build/mac_bundled_bin:bundled_bin" \
   --add-data "bundle_assets/fonts:bundled_fonts" \
   --collect-all "google.genai" \
   --collect-all "groq" \
@@ -55,9 +61,8 @@ pyinstaller --noconfirm --onedir --windowed --name "SermonShortsStudio" \
 APP_PATH="dist/SermonShortsStudio.app"
 APP_BIN="${APP_PATH}/Contents/MacOS/SermonShortsStudio"
 
-# Ensure bundled binaries keep executable bits inside .app
-# Note: Do NOT re-sign upstream bundled_bin binaries (especially yt-dlp universal2) with codesign --force
-find "$APP_PATH" -path "*/bundled_bin/*" -type f -exec chmod +x {} +
+# Ensure bundled binaries keep executable bits inside .app (skip *.gz data files)
+find "$APP_PATH" -path "*/bundled_bin/*" -type f ! -name "*.gz" -exec chmod +x {} +
 
 echo "=== 스모크 테스트 실행 (--smoke-test) ==="
 "$APP_BIN" --smoke-test

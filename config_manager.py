@@ -4,10 +4,12 @@ Configuration, OS-aware persistent paths, lazy AI client factories, and strict p
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import platform
 import shutil
+import stat
 import sys
 import threading
 from pathlib import Path
@@ -92,6 +94,21 @@ def ensure_dirs() -> None:
                 dst = FONTS_DIR / src.name
                 if not dst.exists():
                     shutil.copy2(src, dst)
+
+    # Atomically unpack gzip-wrapped bundled binaries (e.g. macOS yt-dlp.gz) into writable BIN_DIR
+    if BUNDLED_BIN_DIR.exists() and BUNDLED_BIN_DIR.resolve() != BIN_DIR.resolve():
+        for src in BUNDLED_BIN_DIR.glob("*.gz"):
+            if not src.is_file():
+                continue
+            dst = BIN_DIR / src.stem
+            if dst.exists() and dst.stat().st_size >= 1024:
+                continue
+            tmp_dst = BIN_DIR / f".{src.stem}.tmp"
+            with gzip.open(src, "rb") as gz_in, open(tmp_dst, "wb") as out_f:
+                shutil.copyfileobj(gz_in, out_f, length=1024 * 256)
+            if platform.system() != "Windows":
+                tmp_dst.chmod(tmp_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+            tmp_dst.replace(dst)
 
 
 ensure_dirs()

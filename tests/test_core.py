@@ -289,3 +289,29 @@ def test_desktop_bundling_helpers(tmp_path, monkeypatch):
     monkeypatch.setattr(bin_manager, "IS_FROZEN", False)
     assert bin_manager.get_ytdlp_cmd_prefix() == [sys.executable, "-m", "yt_dlp"]
 
+    # 4. ensure_dirs() unpacks bundled_bin/*.gz into writable BIN_DIR with +x on POSIX
+    import gzip
+    import config_manager
+
+    sample_payload = b"#!/bin/sh\necho unpacked\n" + (b"#pad\n" * 260)
+    (bundled_bin / "sample.gz").write_bytes(gzip.compress(sample_payload))
+    monkeypatch.setattr(config_manager, "USER_CONFIG_DIR", tmp_path / "cfg")
+    monkeypatch.setattr(config_manager, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(config_manager, "JOBS_DIR", tmp_path / "data" / "jobs")
+    monkeypatch.setattr(config_manager, "OUTPUTS_DIR", tmp_path / "data" / "outputs")
+    monkeypatch.setattr(config_manager, "BGM_DIR", tmp_path / "data" / "bgm")
+    monkeypatch.setattr(config_manager, "LOGOS_DIR", tmp_path / "data" / "logos")
+    monkeypatch.setattr(config_manager, "FONTS_DIR", tmp_path / "data" / "fonts")
+    monkeypatch.setattr(config_manager, "BIN_DIR", user_bin)
+    monkeypatch.setattr(config_manager, "BUNDLED_BIN_DIR", bundled_bin)
+    monkeypatch.setattr(config_manager, "BUNDLED_FONTS_DIR", tmp_path / "no_fonts")
+
+    config_manager.ensure_dirs()
+    unpacked = user_bin / "sample"
+    assert unpacked.is_file()
+    assert unpacked.read_bytes() == sample_payload
+    assert not (user_bin / ".sample.tmp").exists()
+    if bin_manager.platform.system() != "Windows":
+        assert os.access(unpacked, os.X_OK)
+
+
