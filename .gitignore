@@ -22,6 +22,9 @@ bin/
 bundle_assets/
 logos/*
 !logos/.gitkeep
+media/*
+!media/.gitkeep
+updates/
 fonts/*.ttf
 fonts/*.otf
 fonts/*.ttc

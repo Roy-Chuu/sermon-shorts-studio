@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_VERSION="${APP_VERSION:-4.1.0}"
+APP_VERSION="${APP_VERSION:-4.2.0}"
 ARCH="$(uname -m)"
 if [[ -z "${ARCH_LABEL:-}" ]]; then
   if [[ "$ARCH" == "arm64" ]]; then
@@ -101,7 +101,7 @@ ln -s /Applications build/dmg_root/Applications
 
 cat > "build/dmg_root/처음_실행_안내.txt" <<'EOF'
 ==================================================
-설교 숏츠 스튜디오 v4.1.0 — macOS 설치 및 처음 실행 안내
+설교 숏츠 스튜디오 v4.2.0 — macOS 설치 및 처음 실행 안내
 ==================================================
 
 1. 설치 방법
@@ -120,7 +120,7 @@ cat > "build/dmg_root/처음_실행_안내.txt" <<'EOF'
    - 앱이 열리면 자동으로 뜨는 [⚙ API 키·엔진 설정] 창에서
      Google AI Studio(https://aistudio.google.com/apikey)에서 무료 발급한
      Gemini API 키(AIza...) 하나만 붙여넣고 [연결 테스트] → [저장]하면 바로 사용할 수 있습니다.
-   - FFmpeg, FFprobe, yt-dlp, Deno, Pretendard 한글 폰트, 워십 BGM 6곡은 모두 기본 내장되어 있습니다!
+   - FFmpeg, FFprobe, yt-dlp, Deno, Pretendard 한글 폰트, 다양한 장르 BGM 12곡은 모두 기본 내장되어 있습니다!
 EOF
 
 for attempt in 1 2 3 4 5; do

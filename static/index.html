@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>설교 숏츠 스튜디오 v4.1</title>
+  <title>설교 숏츠 스튜디오 v4.2</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232e4a72'/%3E%3Crect x='27' y='12' width='10' height='40' rx='2' fill='%23f3c84b'/%3E%3Crect x='17' y='22' width='30' height='9' rx='2' fill='%23f3c84b'/%3E%3C/svg%3E" />
   <!-- 상업적 무료 웹폰트 (Google Fonts OFL) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,8 +17,15 @@
   <!-- ================= 좌측 통합 설정 사이드바 ================= -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h1>✝ 설교 숏츠 스튜디오 <span class="ver-tag" id="appVersionTag">v4.1.0</span></h1>
+      <h1>✝ 설교 숏츠 스튜디오 <span class="ver-tag" id="appVersionTag">v4.2.0</span></h1>
       <span class="badge-spec">1080×1920 WYSIWYG</span>
+    </div>
+
+    <!-- 상단 스튜디오 모드 전환 (설교 / 찬양·워십 / 행사·공연) -->
+    <div class="studio-mode-bar" id="studioModeBar">
+      <button class="studio-mode-btn active" type="button" data-studio-mode="sermon">✝ 설교 쇼츠</button>
+      <button class="studio-mode-btn" type="button" data-studio-mode="worship">🎸 찬양·워십</button>
+      <button class="studio-mode-btn" type="button" data-studio-mode="event">🎉 행사·공연</button>
     </div>
 
     <!-- 스타일 프리셋 바 (문구·자막·구간 100% 유지) -->
@@ -44,13 +51,14 @@
       </div>
     </div>
 
-    <!-- 5개 세부 제어 탭 -->
+    <!-- 6개 세부 제어 탭 -->
     <nav class="tabs">
-      <button class="tab-btn active" type="button" data-tab="tab-source">1. 영상·구간</button>
-      <button class="tab-btn" type="button" data-tab="tab-text">2. 문구·강조</button>
-      <button class="tab-btn" type="button" data-tab="tab-typo">3. 폰트·자막</button>
-      <button class="tab-btn" type="button" data-tab="tab-layout">4. 화면·배치</button>
-      <button class="tab-btn" type="button" data-tab="tab-audio">5. BGM·출력</button>
+      <button class="tab-btn active" type="button" data-tab="tab-source">1. 영상</button>
+      <button class="tab-btn" type="button" data-tab="tab-text">2. 문구</button>
+      <button class="tab-btn" type="button" data-tab="tab-typo">3. 자막</button>
+      <button class="tab-btn" type="button" data-tab="tab-layout">4. 배치</button>
+      <button class="tab-btn" type="button" data-tab="tab-insert">5. 삽입<span class="insert-count-badge" id="insertCountBadge"></span></button>
+      <button class="tab-btn" type="button" data-tab="tab-audio">6. 출력</button>
     </nav>
 
     <div class="sidebar-content">
@@ -61,7 +69,7 @@
       <div id="tab-source" class="tab-pane active">
         <div class="card">
           <div class="card-title">
-            <span>▶ 설교 영상 분석 (원문 그대로 STT + AI 5구간 추천)</span>
+            <span id="srcCardTitle">▶ 설교 영상 분석 (원문 그대로 STT + AI 5구간 추천)</span>
           </div>
 
           <div class="source-mode-toggle">
@@ -75,18 +83,18 @@
           </div>
 
           <div id="srcPaneFile" class="field-group" style="display:none;">
-            <label>로컬 설교 영상 (MP4 / MOV / MKV / WEBM)</label>
+            <label>로컬 영상 파일 (MP4 / MOV / MKV / WEBM)</label>
             <input type="file" id="localVideoFile" accept=".mp4,.mov,.mkv,.webm,.m4v" />
-            <span class="val-hint">유튜브 봇 차단 걱정 없이 내 컴퓨터 영상으로 바로 분석합니다.</span>
+            <span class="val-hint">유튜브 봇 차단 걱정 없이 내 컴퓨터 영상으로 바로 작업합니다.</span>
           </div>
 
           <div class="row-2">
             <div class="field-group">
-              <label>교회명 (하단 표기)</label>
+              <label id="lblChurchName">교회명 (하단 표기)</label>
               <input type="text" id="churchName" placeholder="예: 은혜교회" />
             </div>
             <div class="field-group">
-              <label>목사님 성함</label>
+              <label id="lblPastorName">목사님 성함</label>
               <input type="text" id="pastorName" placeholder="예: 홍길동 목사" />
             </div>
           </div>
@@ -101,6 +109,11 @@
               <input type="number" id="maxSec" value="90" min="20" max="240" />
             </div>
           </div>
+
+          <label class="chk" style="white-space:normal; line-height:1.35;">
+            <input type="checkbox" id="skipAiAnalyze" />
+            <span>AI 음성분석 생략 · 바로 구간 편집 (찬양·행사 빠른 작업 / API 키 불필요)</span>
+          </label>
 
           <button class="btn btn-primary" type="button" id="analyzeBtn" onclick="startAnalyze()">
             영상 분석 및 5구간 추천 시작
@@ -119,10 +132,10 @@
           </div>
         </div>
 
-        <!-- 최근 분석한 설교 -->
+        <!-- 최근 불러온/분석한 영상 -->
         <div class="card">
           <div class="card-title">
-            <span>📂 최근 분석한 설교 목록</span>
+            <span id="recentJobsTitle">📂 최근 분석한 설교 목록</span>
             <button class="btn btn-sm" type="button" onclick="loadRecentJobs()">새로고침</button>
           </div>
           <div id="recentJobs" style="display:flex; flex-direction:column; gap:6px;">불러오는 중...</div>
@@ -131,11 +144,11 @@
         <!-- AI 추천 5구간 -->
         <div class="card">
           <div class="card-title">
-            <span>✨ AI 추천 하이라이트 5구간</span>
+            <span id="clipListTitle">✨ AI 추천 하이라이트 5구간</span>
             <span id="durBadge" class="val-hint">구간 선택 대기</span>
           </div>
           <div id="clipList" class="clip-list">
-            <div class="hint-box">영상을 분석하거나 위 목록에서 설교를 불러오면 추천 5구간이 표시됩니다.</div>
+            <div class="hint-box">영상을 분석하거나 위 목록에서 작업을 불러오면 구간이 표시됩니다.</div>
           </div>
 
           <div class="row-2" style="margin-top:4px;">
@@ -167,11 +180,22 @@
           </div>
         </div>
 
-        <!-- 원문 자막 타임라인 에디터 -->
+        <!-- 원문 자막/가사 타임라인 에디터 -->
         <div class="card">
           <div class="card-title">
-            <span>📝 원문 자막 타임라인 (수정 즉시 미리보기 반영)</span>
+            <span id="subTimelineTitle">📝 원문 자막 타임라인 (수정 즉시 반영)</span>
             <button class="btn btn-sm" type="button" onclick="addSubRow()">+ 줄 추가</button>
+          </div>
+          <div class="flex-row" style="justify-content:space-between;">
+            <button class="btn btn-xs" type="button" onclick="toggleBulkLyrics()">📋 가사/자막 일괄 입력</button>
+            <button class="btn btn-xs btn-emerald" type="button" onclick="quickJumpToInsert()">+ 현재 시점 말씀·이미지 삽입</button>
+          </div>
+          <div class="bulk-lyrics-wrap" id="bulkLyricsWrap">
+            <textarea id="bulkLyricsInput" rows="4" placeholder="한 줄에 한 소절/문장씩 붙여넣으면&#10;현재 선택 구간(시작~종료)에 균등 배분합니다."></textarea>
+            <div class="flex-row" style="justify-content:flex-end;">
+              <button class="btn btn-xs" type="button" onclick="toggleBulkLyrics(false)">닫기</button>
+              <button class="btn btn-xs btn-emerald" type="button" onclick="applyBulkLyrics()">현재 구간에 자동 배분</button>
+            </div>
           </div>
           <div id="subEditor" class="sub-editor"></div>
         </div>
@@ -183,7 +207,7 @@
       <div id="tab-text" class="tab-pane">
         <div class="card">
           <div class="card-title">
-            <span>🏷 상단 소제목 / 성경 본문 (뱃지)</span>
+            <span id="badgeCardTitle">🏷 상단 소제목 / 성경 본문 (뱃지)</span>
             <label class="chk"><input type="checkbox" id="badgeOn" checked /> 표시</label>
           </div>
           <input type="text" id="badgeText" placeholder="예: 누가복음 1:46-50 · 기다림이 힘든 이유" />
@@ -245,26 +269,26 @@
 
         <div class="card">
           <div class="card-title">
-            <span>⛪ 하단 설교 정보 표기 (자동 조합 · 줄바꿈 가능)</span>
+            <span id="metaCardTitle">⛪ 하단 설교 정보 표기 (자동 조합 · 줄바꿈 가능)</span>
             <label class="chk"><input type="checkbox" id="footerOn" checked /> 표시</label>
           </div>
           <div class="row-2">
             <div class="field-group">
-              <label>설교 날짜</label>
+              <label id="lblMetaDate">설교 날짜</label>
               <input type="text" id="metaDate" placeholder="2026.12.20" oninput="composeFooter()" />
             </div>
             <div class="field-group">
-              <label>성경 본문</label>
+              <label id="lblMetaScripture">성경 본문</label>
               <input type="text" id="metaScripture" placeholder="누가복음 1:46-50" oninput="composeFooter()" />
             </div>
           </div>
           <div class="row-2">
             <div class="field-group">
-              <label>원래 설교 제목</label>
+              <label id="lblMetaSermonTitle">원래 설교 제목</label>
               <input type="text" id="metaSermonTitle" placeholder="예: 대대에 이르는도다" oninput="composeFooter()" />
             </div>
             <div class="field-group">
-              <label>교회명 · 설교자</label>
+              <label id="lblMetaChurchPastor">교회명 · 설교자</label>
               <input type="text" id="metaChurchPastor" placeholder="예: 은혜교회 · 홍길동 목사" oninput="composeFooter()" />
             </div>
           </div>
@@ -391,7 +415,7 @@
         <!-- 음성 자막 스타일 (FFmpeg ASS 연동) -->
         <div class="card">
           <div class="card-title">
-            <span>💬 설교 음성 자막 스타일 (FFmpeg ASS 1:1 매칭)</span>
+            <span id="capStyleCardTitle">💬 설교 음성 자막 스타일 (FFmpeg ASS 1:1 매칭)</span>
             <label class="chk"><input type="checkbox" id="capOn" checked /> 자막 표시</label>
           </div>
           <div class="row-2">
@@ -626,7 +650,240 @@
       </div>
 
       <!-- ===================================================== -->
-      <!-- TAB 5: 저작권 프리 BGM 12곡 · 아웃트로 · 썸네일 · 출력 -->
+      <!-- TAB 5: 중간 삽입 (말씀 카드 · 원하는 이미지 크기 조절) -->
+      <!-- ===================================================== -->
+      <div id="tab-insert" class="tab-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>📖 타임라인 중간 삽입 (말씀 카드 · 이미지)</span>
+          </div>
+          <div class="hint-box">
+            영상 중간에 <strong>화면 전체를 덮는 성경 말씀 카드</strong>나 원하는 <strong>이미지 파일</strong>을 특정 시간대에 넣고, 캔버스에서 드래그로 이동·크기 조절할 수 있습니다.
+          </div>
+          <div class="row-2">
+            <button class="btn btn-sm btn-primary" type="button" onclick="addScriptureOverlay()">+ 📖 말씀 카드 추가</button>
+            <button class="btn btn-sm btn-emerald" type="button" onclick="addImageOverlay()">+ 🖼 이미지 추가</button>
+          </div>
+          <label class="chk">
+            <input type="checkbox" id="pinOverlayPreview" checked />
+            <span>선택한 삽입 항목 캔버스 미리보기 고정 (드래그·크기조절)</span>
+          </label>
+          <div class="field-group" style="padding-top:4px; border-top:1px dashed #2a3954;">
+            <label>업로드한 삽입 이미지 보관함
+              <button class="btn btn-xs" type="button" onclick="document.getElementById('mediaUploadInput').click()">+ 내 PC 이미지 올리기</button>
+            </label>
+            <input type="file" id="mediaUploadInput" accept=".png,.jpg,.jpeg,.webp" style="display:none;" onchange="uploadMediaFile(this)" />
+            <div id="mediaQuickStrip" class="asset-quick-strip"></div>
+          </div>
+          <div id="overlayList" class="overlay-list">
+            <div class="val-hint">아직 추가된 중간 삽입 항목이 없습니다. 위 버튼으로 추가하세요.</div>
+          </div>
+        </div>
+
+        <div class="card" id="overlayEditorCard" style="display:none;">
+          <div class="card-title">
+            <span id="ovEditorTitle">📖 말씀 카드 설정</span>
+            <div style="display:flex; gap:4px;">
+              <button class="btn btn-xs" type="button" onclick="centerSelectedOverlay()">정중앙</button>
+              <button class="btn btn-xs" type="button" onclick="duplicateSelectedOverlay()">복제</button>
+              <button class="btn btn-xs btn-danger" type="button" onclick="deleteSelectedOverlay()">삭제</button>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div class="field-group">
+              <label>표시 시작(초) <span class="val-hint" id="ovStartFmt">00:00</span></label>
+              <div style="display:flex; gap:2px;">
+                <button class="btn btn-xs" type="button" onclick="nudgeOverlayTime('start', -1)">-1</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeOverlayTime('start', -0.1)">-.1</button>
+                <input type="number" step="0.1" id="ovStart" value="0" />
+                <button class="btn btn-xs" type="button" onclick="setOverlayTimeToPlayhead('start')" title="현재 재생 시점으로 지정">현재</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeOverlayTime('start', 0.1)">+.1</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeOverlayTime('start', 1)">+1</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>표시 종료(초) <span class="val-hint" id="ovEndFmt">00:05</span></label>
+              <div style="display:flex; gap:2px;">
+                <button class="btn btn-xs" type="button" onclick="nudgeOverlayTime('end', -1)">-1</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeOverlayTime('end', -0.1)">-.1</button>
+                <input type="number" step="0.1" id="ovEnd" value="5" />
+                <button class="btn btn-xs" type="button" onclick="setOverlayTimeToPlayhead('end')" title="현재 재생 시점으로 지정">현재</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeOverlayTime('end', 0.1)">+.1</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeOverlayTime('end', 1)">+1</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div class="field-group">
+              <label>레이어 순서</label>
+              <select id="ovLayer">
+                <option value="above_sub">자막 위 (전체 덮기 추천)</option>
+                <option value="below_sub">자막 아래 (말씀 자막 유지)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label>페이드 인·아웃 <span class="val-hint" id="ovFadeSecVal">0.25s</span></label>
+              <input type="range" id="ovFadeSec" min="0" max="1.0" step="0.05" value="0.25" />
+            </div>
+          </div>
+          <label class="chk"><input type="checkbox" id="ovHideCaptions" /> 이 구간 일반 음성 자막 숨기기</label>
+
+          <!-- 말씀 카드 전용 편집 필드 -->
+          <div id="ovScriptureFields" style="display:flex; flex-direction:column; gap:8px; padding-top:6px; border-top:1px dashed #2a3954;">
+            <div class="field-group">
+              <label>카드 스타일</label>
+              <select id="ovScriptureStyle">
+                <option value="full">화면 전체 덮기 · 다크</option>
+                <option value="fullWarm">화면 전체 덮기 · 따뜻한 양피지</option>
+                <option value="card">중앙 액자 카드 · 배경 어둡게</option>
+                <option value="videoCover">영상 영역만 깔끔히 덮기</option>
+                <option value="banner">자유 배치 투명 카드</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label>성경 구절 표기 (장·절)</label>
+              <input type="text" id="ovRefText" placeholder="예: 로마서 8장 28절" />
+            </div>
+            <div class="field-group">
+              <label>말씀 본문 (Enter 줄바꿈 · 글자 드래그 후 부분 강조)</label>
+              <textarea id="ovBodyText" rows="4" placeholder="우리가 알거니와&#10;{c}하나님을 사랑하는 자{/c} 곧 그의 뜻대로&#10;부르심을 입은 자들에게는"></textarea>
+            </div>
+            <div class="inline-toolbar">
+              <button class="it-btn" type="button" data-ov-wrap="{c}|{/c}">강조색</button>
+              <button class="it-btn" type="button" data-ov-wrap="{#facc15}|{/}"><span class="it-dot" style="background:#facc15;"></span>노랑</button>
+              <button class="it-btn" type="button" data-ov-wrap="{#93c5fd}|{/}"><span class="it-dot" style="background:#93c5fd;"></span>하늘</button>
+              <button class="it-btn" type="button" data-ov-wrap="{#f87171}|{/}"><span class="it-dot" style="background:#f87171;"></span>빨강</button>
+              <button class="it-btn" type="button" data-ov-wrap="{big}|{/big}">크게+</button>
+              <button class="it-btn" type="button" data-ov-wrap="{sm}|{/sm}">작게-</button>
+              <button class="it-btn" type="button" data-ov-wrap="{hl}|{/hl}">형광펜</button>
+              <button class="it-btn" type="button" data-ov-wrap="{box}|{/box}">박스</button>
+              <button class="it-btn btn-danger" type="button" id="stripOvTagsBtn">서식지우기</button>
+            </div>
+            <div class="row-2">
+              <div class="field-group">
+                <label>서체 (14종 무료 OFL)</label>
+                <select id="ovFont">
+                  <optgroup label="명조·감성 서체">
+                    <option value="Noto Serif KR">본명조 (Noto Serif KR)</option>
+                    <option value="MaruBuri">네이버 마루부리 (MaruBuri)</option>
+                    <option value="Gowun Batang">고운바탕 (Gowun Batang)</option>
+                    <option value="Song Myung">송명체 (Song Myung)</option>
+                    <option value="East Sea Dokdo">독도체 (East Sea Dokdo)</option>
+                  </optgroup>
+                  <optgroup label="현대적·선명한 고딕">
+                    <option value="Pretendard">프리텐다드 (Pretendard)</option>
+                    <option value="Paperlogy">페이퍼로지 (Paperlogy)</option>
+                    <option value="GmarketSans">지마켓 산스 (Gmarket Sans)</option>
+                    <option value="SUITE">스위트 (SUITE)</option>
+                    <option value="Noto Sans KR">본고딕 (Noto Sans KR)</option>
+                  </optgroup>
+                  <optgroup label="임팩트·강렬한 제목용">
+                    <option value="Black Han Sans">검은고딕 (Black Han Sans)</option>
+                    <option value="Do Hyeon">배민 도현체 (Do Hyeon)</option>
+                    <option value="Jua">배민 주아체 (Jua)</option>
+                    <option value="Bagel Fat One">베이글팻원 (Bagel Fat One)</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div class="field-group">
+                <label>정렬</label>
+                <select id="ovAlign">
+                  <option value="center">가운데</option>
+                  <option value="left">왼쪽</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field-group">
+                <label>글자 크기 <span class="val-hint" id="ovFontSizeVal">54</span></label>
+                <input type="range" id="ovFontSize" min="30" max="96" value="54" />
+              </div>
+              <div class="field-group">
+                <label>행간 <span class="val-hint" id="ovLineHeightVal">1.45</span></label>
+                <input type="range" id="ovLineHeight" min="1.1" max="2.0" step="0.05" value="1.45" />
+              </div>
+            </div>
+            <div class="row-4">
+              <div class="field-group"><label>배경색</label><input type="color" id="ovBgColor" value="#101828" /></div>
+              <div class="field-group"><label>글자색</label><input type="color" id="ovTextColor" value="#f8fafc" /></div>
+              <div class="field-group"><label>강조색</label><input type="color" id="ovAccentColor" value="#f3c84b" /></div>
+              <div class="field-group">
+                <label>배경 <span class="val-hint" id="ovBgOpacityVal">94%</span></label>
+                <input type="range" id="ovBgOpacity" min="0" max="100" value="94" />
+              </div>
+            </div>
+            <div class="row-3">
+              <div class="field-group">
+                <label>중심 X <span class="val-hint" id="ovXVal">540</span></label>
+                <input type="range" id="ovX" min="60" max="1020" value="540" />
+              </div>
+              <div class="field-group">
+                <label>중심 Y <span class="val-hint" id="ovYVal">960</span></label>
+                <input type="range" id="ovY" min="120" max="1800" value="960" />
+              </div>
+              <div class="field-group">
+                <label>카드 너비 <span class="val-hint" id="ovCardWidthVal">900</span></label>
+                <input type="range" id="ovCardWidth" min="480" max="1040" value="900" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 이미지 삽입 전용 편집 필드 -->
+          <div id="ovImageFields" style="display:none; flex-direction:column; gap:8px; padding-top:6px; border-top:1px dashed #2a3954;">
+            <div class="flex-row">
+              <button class="btn btn-xs" type="button" onclick="applyImageFit('natural')">원본 비율</button>
+              <button class="btn btn-xs" type="button" onclick="applyImageFit('fillWidth')">가로 꽉 채우기</button>
+              <button class="btn btn-xs" type="button" onclick="applyImageFit('coverVideo')">영상영역 덮기</button>
+              <button class="btn btn-xs" type="button" onclick="centerSelectedOverlay()">정중앙</button>
+            </div>
+            <div class="row-3">
+              <div class="field-group">
+                <label>너비(px) <span class="val-hint" id="ovImgWidthVal">760</span></label>
+                <input type="range" id="ovImgWidth" min="120" max="1080" value="760" />
+              </div>
+              <div class="field-group">
+                <label>투명도 <span class="val-hint" id="ovImgOpacityVal">100%</span></label>
+                <input type="range" id="ovImgOpacity" min="10" max="100" value="100" />
+              </div>
+              <div class="field-group">
+                <label>모서리 <span class="val-hint" id="ovImgRadiusVal">18</span></label>
+                <input type="range" id="ovImgRadius" min="0" max="80" value="18" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field-group">
+                <label>중심 X <span class="val-hint" id="ovImgXVal">540</span></label>
+                <input type="range" id="ovImgX" min="0" max="1080" value="540" />
+              </div>
+              <div class="field-group">
+                <label>중심 Y <span class="val-hint" id="ovImgYVal">960</span></label>
+                <input type="range" id="ovImgY" min="0" max="1920" value="960" />
+              </div>
+            </div>
+            <div class="row-4">
+              <label class="chk" style="margin-top:14px;"><input type="checkbox" id="ovImgShadowOn" checked /> 그림자</label>
+              <label class="chk" style="margin-top:14px;"><input type="checkbox" id="ovImgBorderOn" /> 테두리</label>
+              <div class="field-group"><label>테두리색</label><input type="color" id="ovImgBorderColor" value="#f3c84b" /></div>
+              <div class="field-group">
+                <label>두께 <span class="val-hint" id="ovImgBorderWidthVal">4</span></label>
+                <input type="range" id="ovImgBorderWidth" min="0" max="16" value="4" />
+              </div>
+            </div>
+            <div class="row-2">
+              <div class="field-group">
+                <label>배경 가림막 <span class="val-hint" id="ovImgBackdropDimVal">0%</span></label>
+                <input type="range" id="ovImgBackdropDim" min="0" max="100" value="0" />
+              </div>
+              <div class="field-group"><label>가림막 색</label><input type="color" id="ovImgBackdropColor" value="#0a0f1d" /></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- TAB 6: 저작권 프리 BGM 12곡 · 아웃트로 · 썸네일 · 출력 -->
       <!-- ===================================================== -->
       <div id="tab-audio" class="tab-pane">
         <div class="card">
@@ -926,6 +1183,7 @@
         <input type="range" id="clipScrubber" min="0" max="60" step="0.1" value="0" />
         <span class="time-readout" id="timeReadout">00:00 / 01:00</span>
       </div>
+      <div class="timeline-markers" id="timelineMarkers" title="중간 삽입 구간 표시 (클릭 시 해당 시점으로 이동)"></div>
 
       <div class="helper-bar">
         <span id="dragStatusText">캔버스 요소를 드래그해 이동하세요 · Space 재생/정지</span>
@@ -1088,6 +1346,7 @@
               <button class="btn btn-sm" type="button" onclick="openAppFolder('bgm')">🎵 BGM 폴더 열기</button>
               <button class="btn btn-sm" type="button" onclick="openAppFolder('fonts')">🔤 자막 폰트 폴더 열기</button>
               <button class="btn btn-sm" type="button" onclick="openAppFolder('logos')">⛪ 로고 폴더 열기</button>
+              <button class="btn btn-sm" type="button" onclick="openAppFolder('media')">🖼 삽입 이미지 폴더 열기</button>
               <button class="btn btn-sm" type="button" onclick="openAppFolder('outputs')">🎬 완성 숏츠 폴더 열기</button>
             </div>
           </div>
@@ -1098,7 +1357,7 @@
           <div class="card">
             <div class="card-title">
               <span>🔄 설교 숏츠 스튜디오 업데이트 확인</span>
-              <span class="ver-tag" id="updCurrentVerBadge">현재 v4.1.0</span>
+              <span class="ver-tag" id="updCurrentVerBadge">현재 v4.2.0</span>
             </div>
             <div id="updStatusBox" style="font-size:12.5px; color:#e2e8f0; line-height:1.5;">
               [지금 업데이트 확인]을 누르면 공식 GitHub Releases에서 최신 버전을 조회합니다.

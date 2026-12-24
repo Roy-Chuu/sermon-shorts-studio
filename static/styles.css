@@ -158,6 +158,57 @@ body {
 .p-btn.forest:hover, .p-btn.forest.active { background: #059669; color: #fff; }
 .p-btn.yellow { border-color: #facc15; background: rgba(250, 204, 21, 0.16); color: #fef08a; }
 .p-btn.yellow:hover, .p-btn.yellow.active { background: #ca8a04; color: #fff; }
+.p-btn.purple { border-color: #a78bfa; background: rgba(124, 58, 237, 0.22); color: #ddd6fe; }
+.p-btn.purple:hover, .p-btn.purple.active { background: #7c3aed; color: #fff; }
+.p-btn.crimson { border-color: #fb7185; background: rgba(190, 18, 60, 0.24); color: #fecdd3; }
+.p-btn.crimson:hover, .p-btn.crimson.active { background: #be123c; color: #fff; }
+.p-btn.gold { border-color: #f3c84b; background: rgba(202, 138, 4, 0.22); color: #fef08a; }
+.p-btn.gold:hover, .p-btn.gold.active { background: #a16207; color: #fff; }
+.p-btn.teal { border-color: #2dd4bf; background: rgba(13, 148, 136, 0.22); color: #99f6e4; }
+.p-btn.teal:hover, .p-btn.teal.active { background: #0f766e; color: #fff; }
+
+/* ---------- 상단 스튜디오 모드 전환 바 ---------- */
+.studio-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 7px 14px;
+  background: #0a1120;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.studio-mode-btn {
+  padding: 7px 6px;
+  border-radius: 8px;
+  border: 1px solid #283650;
+  background: #121c30;
+  color: #94a3b8;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.studio-mode-btn:hover { color: #f8fafc; border-color: #475569; }
+.studio-mode-btn[data-studio-mode="sermon"].active {
+  background: rgba(37, 99, 235, 0.24);
+  border-color: #60a5fa;
+  color: #dbeafe;
+  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.25) inset;
+}
+.studio-mode-btn[data-studio-mode="worship"].active {
+  background: rgba(124, 58, 237, 0.26);
+  border-color: #a78bfa;
+  color: #ede9fe;
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.25) inset;
+}
+.studio-mode-btn[data-studio-mode="event"].active {
+  background: rgba(190, 18, 60, 0.26);
+  border-color: #fb7185;
+  color: #ffe4e6;
+  box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.25) inset;
+}
 
 .saved-preset-row {
   display: flex;
@@ -173,7 +224,7 @@ body {
   font-size: 11px;
 }
 
-/* ---------- 5탭 ---------- */
+/* ---------- 6탭 ---------- */
 .tabs {
   display: flex;
   background: #0d1424;
@@ -182,15 +233,16 @@ body {
 
 .tab-btn {
   flex: 1;
-  padding: 10px 2px;
+  padding: 9px 2px;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--ui-muted);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   transition: color 0.15s;
+  white-space: nowrap;
 }
 
 .tab-btn:hover { color: var(--ui-text); }
@@ -778,6 +830,123 @@ details.sub-acc[open] summary {
   max-height: 220px;
   overflow-y: auto;
 }
+
+/* ---------- 모드 태그 & 중간 삽입(말씀·이미지) UI ---------- */
+.job-mode-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.job-mode-tag.sermon { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
+.job-mode-tag.worship { background: rgba(139, 92, 246, 0.24); color: #ddd6fe; }
+.job-mode-tag.event { background: rgba(244, 63, 94, 0.24); color: #fecdd3; }
+.job-mode-tag.direct { background: rgba(16, 185, 129, 0.20); color: #6ee7b7; }
+
+.insert-count-badge {
+  display: inline-block;
+  min-width: 15px;
+  padding: 0 4px;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.25);
+  color: #fde68a;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+}
+.insert-count-badge:empty { display: none; }
+
+.overlay-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.overlay-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #0d1424;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.overlay-item:hover { border-color: #60a5fa; }
+.overlay-item.active {
+  border-color: #f3c84b;
+  background: rgba(243, 200, 75, 0.10);
+}
+.overlay-item-info { min-width: 0; flex: 1; }
+.overlay-item-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overlay-item-meta {
+  font-size: 10px;
+  color: #94a3b8;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.overlay-kind-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  margin-right: 5px;
+}
+.overlay-kind-badge.scripture { background: rgba(139, 92, 246, 0.25); color: #fde68a; border: 1px solid rgba(243, 200, 75, 0.35); }
+.overlay-kind-badge.image { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+
+.timeline-markers {
+  position: relative;
+  width: min(560px, 96%);
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid #283650;
+  overflow: hidden;
+}
+.timeline-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0.88;
+  transition: opacity 0.12s;
+}
+.timeline-marker:hover { opacity: 1; }
+.timeline-marker.scripture { background: #f3c84b; }
+.timeline-marker.image { background: #10b981; }
+
+.bulk-lyrics-wrap {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #0d1424;
+  border: 1px dashed #3b82f6;
+}
+.bulk-lyrics-wrap.open { display: flex; }
 
 @media (max-width: 1060px) {
   body { flex-direction: column; height: auto; overflow: auto; }

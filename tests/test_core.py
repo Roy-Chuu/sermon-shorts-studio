@@ -140,12 +140,12 @@ def test_api_endpoints_and_security():
     client = TestClient(app_module.app)
     health = client.get("/api/health").json()
     assert health["ok"] is True
-    assert health["version"] == "4.1.0"
+    assert health["version"] == "4.2.0"
 
     sys_info = client.get("/api/system-info").json()
     assert "encoders" in sys_info and "engines" in sys_info
     assert "encoder_diagnostics" in sys_info
-    assert sys_info["app_version"] == "4.1.0"
+    assert sys_info["app_version"] == "4.2.0"
 
     bgm = client.get("/api/bgm-list").json()
     assert len(bgm["tracks"]) == 12
@@ -157,17 +157,22 @@ def test_api_endpoints_and_security():
     for bad_path in (
         "/api/bgm/..%2F..%2Fetc%2Fpasswd",
         "/api/logos/..%2Fapp.py",
+        "/api/media/..%2Fapp.py",
         "/api/outputs/..%2Fapp.py",
         "/api/jobs/..%2F..%2Fapp.py",
     ):
         r = client.get(bad_path)
         assert r.status_code in (400, 404), f"Expected 400/404 for {bad_path}, got {r.status_code}"
 
-    # Verify default descriptive preset label is present in UI
+    # Verify default descriptive preset label and v4.2.0 multi-mode / insert UI markers
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     assert "3단 분할 클린 헤더" in html
     assert "splitCleanHeader" in js
+    for marker in ("studioModeBar", "tab-insert", "addScriptureOverlay", "addImageOverlay"):
+        assert marker in html, f"Missing HTML marker: {marker}"
+    for marker in ("worshipLyricCinema", "eventChristmasGold"):
+        assert marker in js, f"Missing JS marker: {marker}"
 
 
 @pytest.mark.parametrize("layout", ["crop", "blur", "split"])
@@ -598,31 +603,31 @@ def test_updater_helpers_and_api(monkeypatch):
     import io as _io
     import updater
 
-    assert updater.parse_semver("v4.1.0") == (4, 1, 0)
-    assert updater.parse_semver("4.2") == (4, 2, 0)
-    assert updater.is_newer_version("4.2.0", "4.1.0") is True
-    assert updater.is_newer_version("4.1.0", "4.1.0") is False
-    assert updater.is_newer_version("4.0.9", "4.1.0") is False
+    assert updater.parse_semver("v4.2.0") == (4, 2, 0)
+    assert updater.parse_semver("4.3") == (4, 3, 0)
+    assert updater.is_newer_version("4.3.0", "4.2.0") is True
+    assert updater.is_newer_version("4.2.0", "4.2.0") is False
+    assert updater.is_newer_version("4.1.9", "4.2.0") is False
 
     assets = [
-        {"name": "SermonShortsStudio_v4.2.0_Windows_Setup.exe", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.2.0/win.exe", "size": 100 * 1024 * 1024},
-        {"name": "SermonShortsStudio_v4.2.0_Mac_AppleSilicon_arm64.dmg", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.2.0/arm.dmg", "size": 90 * 1024 * 1024},
-        {"name": "SermonShortsStudio_v4.2.0_Mac_Intel_x86_64.dmg", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.2.0/intel.dmg", "size": 95 * 1024 * 1024},
+        {"name": "SermonShortsStudio_v4.3.0_Windows_Setup.exe", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.3.0/win.exe", "size": 100 * 1024 * 1024},
+        {"name": "SermonShortsStudio_v4.3.0_Mac_AppleSilicon_arm64.dmg", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.3.0/arm.dmg", "size": 90 * 1024 * 1024},
+        {"name": "SermonShortsStudio_v4.3.0_Mac_Intel_x86_64.dmg", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.3.0/intel.dmg", "size": 95 * 1024 * 1024},
     ]
     assert updater.select_release_asset(assets, "Windows", "AMD64")["name"].endswith(".exe")
     assert "AppleSilicon_arm64" in updater.select_release_asset(assets, "Darwin", "arm64")["name"]
     assert "Intel_x86_64" in updater.select_release_asset(assets, "Darwin", "x86_64")["name"]
     assert updater.select_release_asset(assets, "Linux", "x86_64") is None
 
-    assert updater._is_allowed_asset_url("https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.2.0/win.exe")
+    assert updater._is_allowed_asset_url("https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.3.0/win.exe")
     assert not updater._is_allowed_asset_url("https://evil.example.com/malware.exe")
-    assert not updater._is_allowed_asset_url("http://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.2.0/win.exe")
+    assert not updater._is_allowed_asset_url("http://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.3.0/win.exe")
 
     fake_payload = json.dumps({
-        "tag_name": "v4.2.0",
-        "name": "v4.2.0 Release",
+        "tag_name": "v4.3.0",
+        "name": "v4.3.0 Release",
         "body": "테스트 릴리즈 노트",
-        "html_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/tag/v4.2.0",
+        "html_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/tag/v4.3.0",
         "published_at": "2026-12-25T00:00:00Z",
         "assets": assets,
     }).encode("utf-8")
@@ -638,8 +643,245 @@ def test_updater_helpers_and_api(monkeypatch):
     res = client.get("/api/update/check").json()
     assert res["ok"] is True
     assert res["update_available"] is True
-    assert res["latest_version"] == "4.2.0"
-    assert res["current_version"] == "4.1.0"
+    assert res["latest_version"] == "4.3.0"
+    assert res["current_version"] == "4.2.0"
+
+
+def test_media_upload_list_delete_and_security():
+    client = TestClient(app_module.app)
+    img = Image.new("RGBA", (64, 64), (16, 185, 129, 255))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+
+    up = client.post("/api/upload-media", files={"file": ("pytest_sample.png", buf.getvalue(), "image/png")})
+    assert up.status_code == 200
+    body = up.json()
+    fname = body["filename"]
+    assert body["url"] == f"/api/media/{fname}"
+
+    try:
+        listed = client.get("/api/media").json()
+        assert fname in listed["files"]
+
+        fetched = client.get(f"/api/media/{fname}")
+        assert fetched.status_code == 200
+        assert fetched.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+        # Reject invalid extension
+        bad_ext = client.post("/api/upload-media", files={"file": ("evil.txt", b"hi", "text/plain")})
+        assert bad_ext.status_code == 400
+
+        # Block path traversal (Starlette may normalize %2F and return 405 on DELETE)
+        for bad in ("/api/media/..%2Fapp.py", "/api/media/..%5Cconfig.json"):
+            assert client.get(bad).status_code in (400, 404)
+            assert client.delete(bad).status_code in (400, 404, 405)
+        with pytest.raises(HTTPException):
+            safe_resolve(app_module.MEDIA_DIR, "../app.py")
+    finally:
+        d = client.delete(f"/api/media/{fname}")
+        assert d.status_code == 200
+        assert d.json()["ok"] is True
+
+    assert client.get(f"/api/media/{fname}").status_code == 404
+
+
+def test_direct_edit_skip_ai_upload(tmp_path):
+    import shutil
+    import time
+
+    src = tmp_path / "worship_4s.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=4",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=4",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "96k",
+            str(src),
+        ],
+        check=True,
+    )
+    client = TestClient(app_module.app)
+    job_id = None
+    try:
+        r = client.post(
+            "/api/upload-video",
+            files={"file": ("worship_test.mp4", src.read_bytes(), "video/mp4")},
+            data={
+                "church_name": "테스트교회",
+                "pastor_name": "찬양팀",
+                "min_sec": "30",
+                "max_sec": "60",
+                "studio_mode": "worship",
+                "skip_ai": "true",
+            },
+        )
+        assert r.status_code == 200
+        tid = r.json()["task_id"]
+
+        prog = None
+        for _ in range(50):
+            prog = client.get(f"/api/progress/{tid}").json()
+            if prog.get("status") in ("done", "error"):
+                break
+            time.sleep(0.1)
+        assert prog is not None and prog["status"] == "done", f"Unexpected progress: {prog}"
+        result = prog["result"]
+        job_id = result["job_id"]
+        assert result["skip_ai"] is True
+        assert result["studio_mode"] == "worship"
+        assert len(result["clips"]) == 1
+        assert result["clips"][0]["end"] == pytest.approx(4.0, abs=0.4)
+    finally:
+        if job_id:
+            shutil.rmtree(JOBS_DIR / job_id, ignore_errors=True)
+
+
+def test_caption_ass_hides_and_splits_during_scripture_overlay(tmp_path):
+    from video_engine import TimedOverlayItem, build_caption_ass
+
+    ass_path = tmp_path / "split.ass"
+    req = RenderRequest(
+        job_id="unused",
+        start=0.0,
+        end=6.0,
+        cap_on=True,
+        subtitles=[SubtitleLine(start=0.0, end=6.0, text="전체 말씀 구간 테스트 자막")],
+        timed_overlays=[
+            TimedOverlayItem(
+                id="sc1",
+                kind="scripture",
+                start=2.0,
+                end=4.0,
+                png_data=_make_png_data_url(1080, 1920, rgba=(15, 23, 42, 255)),
+                layer="above_sub",
+                fade_sec=0.25,
+                hide_captions=True,
+            )
+        ],
+    )
+    build_caption_ass(req, ass_path)
+    content = ass_path.read_text(encoding="utf-8")
+    dlg_lines = [ln for ln in content.splitlines() if ln.startswith("Dialogue:")]
+    assert len(dlg_lines) == 2
+    assert "0:00:00.00,0:00:02.00" in dlg_lines[0]
+    assert "0:00:04.00,0:00:06.00" in dlg_lines[1]
+
+
+def test_ffmpeg_timed_overlays_scripture_and_image(tmp_path):
+    import shutil
+    from video_engine import TimedOverlayItem
+
+    job_id = "tstovl"
+    job_dir = JOBS_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    source_mp4 = job_dir / "source.mp4"
+    out_name = "pytest_timed_overlays.mp4"
+    out_path = OUTPUTS_DIR / out_name
+    thumb_path = out_path.with_suffix(".jpg")
+
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-f", "lavfi", "-i", "color=c=red:size=1920x1080:rate=30:duration=5",
+                "-f", "lavfi", "-i", "sine=frequency=260:sample_rate=44100:duration=5",
+                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "128k",
+                str(source_mp4),
+            ],
+            check=True,
+        )
+
+        # Green full-frame image overlay at [1.0, 2.4], below_sub
+        green_png = _make_png_data_url(1080, 1920, rgba=(20, 200, 70, 255))
+        # Deep navy scripture card at [2.8, 4.4], above_sub, hide_captions=True
+        navy_png = _make_png_data_url(1080, 1920, rgba=(12, 22, 58, 255))
+        outro_png = _make_png_data_url(1080, 1920, rgba=(15, 23, 42, 160))
+
+        req = RenderRequest(
+            job_id=job_id,
+            start=0.0,
+            end=5.0,
+            overlay_png=None,
+            outro_png=outro_png,
+            layout="crop",
+            quality="compact",
+            encoder="cpu",
+            outro_enabled=True,
+            outro_duration=2.0,
+            outro_style="blurOverlay",
+            outro_transition="crossfade",
+            subtitles=[SubtitleLine(start=0.1, end=4.8, text="오버레이 자막 분할 테스트")],
+            timed_overlays=[
+                TimedOverlayItem(
+                    id="img1",
+                    kind="image",
+                    start=1.0,
+                    end=2.4,
+                    png_data=green_png,
+                    layer="below_sub",
+                    fade_sec=0.25,
+                    hide_captions=False,
+                ),
+                TimedOverlayItem(
+                    id="sc1",
+                    kind="scripture",
+                    start=2.8,
+                    end=4.4,
+                    png_data=navy_png,
+                    layer="above_sub",
+                    fade_sec=0.25,
+                    hide_captions=True,
+                ),
+            ],
+        )
+        render_short_video(req, output_filename=out_name)
+        assert out_path.exists() and out_path.stat().st_size > 20_000
+
+        probe = json.loads(
+            subprocess.check_output(
+                [
+                    "ffprobe", "-v", "error",
+                    "-show_entries", "stream=codec_name,codec_type,width,height:format=duration",
+                    "-of", "json", str(out_path),
+                ],
+                text=True,
+            )
+        )
+        v_streams = [s for s in probe["streams"] if s["codec_type"] == "video"]
+        a_streams = [s for s in probe["streams"] if s["codec_type"] == "audio"]
+        assert len(v_streams) == 1 and v_streams[0]["width"] == 1080 and v_streams[0]["height"] == 1920
+        assert v_streams[0]["codec_name"] == "h264"
+        assert len(a_streams) == 1 and a_streams[0]["codec_name"] == "aac"
+        dur = float(probe["format"]["duration"])
+        assert abs(dur - 7.0) < 0.45, f"Expected ~7.0s got {dur:.2f}s"
+
+        def _sample_rgb(ts: float):
+            frame_png = tmp_path / f"frame_{ts}.png"
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-ss", str(ts), "-i", str(out_path),
+                    "-frames:v", "1", str(frame_png),
+                ],
+                check=True,
+            )
+            im = Image.open(frame_png).convert("RGB")
+            return im.getpixel((540, 300))
+
+        r0, g0, b0 = _sample_rgb(0.4)
+        assert r0 > 150 and g0 < 80 and b0 < 80, f"t=0.4s expected red base, got {(r0, g0, b0)}"
+        r1, g1, b1 = _sample_rgb(1.7)
+        assert g1 > 140 and r1 < 80, f"t=1.7s expected green image overlay, got {(r1, g1, b1)}"
+        r2, g2, b2 = _sample_rgb(3.6)
+        assert b2 > r2 and b2 > g2 and r2 < 60, f"t=3.6s expected deep-navy scripture overlay, got {(r2, g2, b2)}"
+    finally:
+        shutil.rmtree(job_dir, ignore_errors=True)
+        out_path.unlink(missing_ok=True)
+        thumb_path.unlink(missing_ok=True)
+
 
 
 

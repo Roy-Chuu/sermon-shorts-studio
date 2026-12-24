@@ -724,12 +724,14 @@ def recommend_clips_with_gemini(
     min_sec: int = 40,
     max_sec: int = 90,
     progress_cb: ProgressCB = None,
+    studio_mode: str = "sermon",
 ) -> Dict:
     """
     Token-efficient Gemini highlight analysis:
     - Requests segment ID ranges + SPARSE corrections instead of duplicating every subtitle line.
     - Applies corrections directly back into segments so UI '다시 불러오기' keeps them!
     - Builds non-truncated timed subtitles using word-level timestamps where possible.
+    - Supports studio_mode: "sermon" | "worship" | "event".
     """
     cfg = load_config()
     model = cfg.get("gemini_model") or "gemini-3.5-flash-lite"
@@ -741,7 +743,53 @@ def recommend_clips_with_gemini(
         f"[{s['id']}] ({s['start']}s~{s['end']}s) {s['text']}" for s in raw_segments
     )
 
-    prompt = f"""당신은 한국 교회 설교 숏폼 전문 PD이자 성경 용어 교정 전문가입니다.
+    mode = (studio_mode or "sermon").strip().lower()
+    if mode == "worship":
+        prompt = f"""당신은 한국 교회 찬양·워십 숏폼 전문 PD이자 찬양 가사 교정 전문가입니다.
+아래 찬양 영상 제목과 번호가 매겨진 가사/녹취록을 분석해, 가장 은혜롭고 감동이 깊은 후렴·클라이맥스·브릿지 숏츠 구간 5개를 선정하세요.
+
+[영상 제목]: {video_title}
+
+[필수 조건]
+1. 각 구간은 start_seg_id ~ end_seg_id 범위의 길이가 반드시 **{min_sec}초 이상 ~ {max_sec}초 이하**가 되도록 잡으세요.
+   (중요: 녹취록의 시작/종료 초 차이를 계산해 {min_sec}초 미만인 짧은 구간을 뽑지 마세요!)
+2. 서로 겹치지 않는 다양한 핵심 찬양 구간(후렴, 고백, 브릿지, 선포 등)을 5개 고르세요.
+3. 각 구간 메타:
+   - badge: 곡 제목 또는 예배/찬양 테마 (10~20자)
+   - title: 메인 큰 제목 (감동적인 핵심 가사 훅 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그를 적용하세요. 필요하면 \\n 줄바꿈으로 2줄 구성)
+   - reason: 왜 이 찬양 구간이 숏츠로 좋은지 한 줄 설명
+4. 영상 제목/녹취록에서 sermon_date(예배 날짜 예: 2026.12.20), scripture(곡 제목 또는 예배명), sermon_title(찬양팀/행사 제목)을 추출하세요.
+5. ★토큰 절약 + 정확한 가사 교정★
+   전체 자막을 복사해 출력하지 마세요! 대신 **추천된 5구간 안에 포함된 세그먼트 중** 실제 음성 인식 오타(찬양 가사·신학 용어·띄어쓰기 오류)가 있는 세그먼트만 `corrections` 목록에 담아 수정하세요.
+   **절대 요약·의역·가사 삭제하지 마세요.** 실제 불린 가사 그대로 유지하세요.
+
+[찬양 녹취록]
+{transcript_lines}
+"""
+    elif mode == "event":
+        prompt = f"""당신은 한국 교회 행사·공연 숏폼 전문 PD이자 자막 교정 전문가입니다.
+아래 교회 행사/공연 영상 제목과 번호가 매겨진 녹취록을 분석해, 가장 생동감 있고 감동적이거나 웃음/여운이 남는 하이라이트 숏츠 구간 5개를 선정하세요.
+
+[영상 제목]: {video_title}
+
+[필수 조건]
+1. 각 구간은 start_seg_id ~ end_seg_id 범위의 길이가 반드시 **{min_sec}초 이상 ~ {max_sec}초 이하**가 되도록 잡으세요.
+   (중요: 녹취록의 시작/종료 초 차이를 계산해 {min_sec}초 미만인 짧은 구간을 뽑지 마세요!)
+2. 성탄 발표회, 성가대/특송, 아동·청년 공연, 수련회, 간증 등 맥락에서 서로 겹치지 않는 최고의 하이라이트 5개를 고르세요.
+3. 각 구간 메타:
+   - badge: 순서명 또는 행사 부제 (10~20자)
+   - title: 메인 큰 제목 (활기차고 매력적인 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그를 적용하세요. 필요하면 \\n 줄바꿈으로 2줄 구성)
+   - reason: 왜 이 장면이 숏츠로 좋은지 한 줄 설명
+4. 영상 제목/녹취록에서 sermon_date(행사 날짜 예: 2026.12.25), scripture(프로그램/순서명), sermon_title(행사명)을 추출하세요.
+5. ★토큰 절약 + 정확한 원문 교정★
+   전체 자막을 복사해 출력하지 마세요! 대신 **추천된 5구간 안에 포함된 세그먼트 중** 실제 음성 인식 오타·고유명사·띄어쓰기 오류가 있는 세그먼트만 `corrections` 목록에 담아 수정하세요.
+   **절대 요약·의역·문장 삭제하지 마세요.** 실제 발화 그대로 유지하세요.
+
+[행사/공연 녹취록]
+{transcript_lines}
+"""
+    else:
+        prompt = f"""당신은 한국 교회 설교 숏폼 전문 PD이자 성경 용어 교정 전문가입니다.
 아래 설교 영상 제목과 번호가 매겨진 녹취록을 분석해, 은혜롭고 메시지가 기승전결 있게 완결되는 숏츠 구간 5개를 선정하세요.
 
 [영상 제목]: {video_title}

@@ -26,7 +26,7 @@ import uuid
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from bin_manager import get_ffmpeg_bin, get_ffprobe_bin, subprocess_kwargs
 from config_manager import BGM_DIR, FONTS_DIR, JOBS_DIR, OUTPUTS_DIR, safe_resolve
@@ -256,6 +256,17 @@ class SubtitleLine(BaseModel):
     text: str
 
 
+class TimedOverlayItem(BaseModel):
+    id: str = ""
+    kind: str = "scripture"       # scripture | image
+    start: float
+    end: float
+    png_data: str                 # 1080x1920 RGBA PNG data URL
+    layer: str = "above_sub"      # above_sub | below_sub
+    fade_sec: float = 0.25        # 0.0 ~ 1.0
+    hide_captions: bool = False
+
+
 class RenderRequest(BaseModel):
     job_id: str
     start: float
@@ -263,6 +274,7 @@ class RenderRequest(BaseModel):
     # Canvas WYSIWYG 1080x1920 transparent PNG overlays
     overlay_png: Optional[str] = None
     outro_png: Optional[str] = None
+    timed_overlays: List[TimedOverlayItem] = Field(default_factory=list)
     # Fallback text fields if overlay_png is omitted
     badge: str = ""
     title: str = ""
@@ -392,6 +404,29 @@ def _escape_filter_path(path: Path) -> str:
     return s
 
 
+def _subtract_time_ranges(start: float, end: float, blocked: List[Tuple[float, float]]) -> List[Tuple[float, float]]:
+    """Subtract blocked (s, e) intervals from [start, end], dropping slices shorter than 0.15s."""
+    if end <= start:
+        return []
+    intervals: List[Tuple[float, float]] = [(start, end)]
+    for bs, be in sorted(blocked):
+        if be <= bs:
+            continue
+        next_intervals: List[Tuple[float, float]] = []
+        for s, e in intervals:
+            if be <= s or bs >= e:
+                next_intervals.append((s, e))
+                continue
+            if bs > s:
+                next_intervals.append((s, bs))
+            if be < e:
+                next_intervals.append((be, e))
+        intervals = next_intervals
+        if not intervals:
+            break
+    return [(s, e) for s, e in intervals if (e - s) >= 0.15]
+
+
 def build_caption_ass(req: RenderRequest, output_path: Path, include_fallback_chrome: bool = False) -> None:
     font = (req.font_name or "Malgun Gothic").strip() or "Malgun Gothic"
     dur = max(0.5, req.end - req.start)
@@ -449,15 +484,23 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             events.append(f"Dialogue: 2,0:00:00.00,{end_ts},Footer,,0,0,0,,{wrap_korean_ass(req.footer.strip(), 40)}")
 
     if req.cap_on:
+        hidden_ranges = [
+            (float(ov.start), float(ov.end))
+            for ov in req.timed_overlays
+            if ov.hide_captions and float(ov.end) > float(ov.start)
+        ]
         for line in req.subtitles:
-            rel_start = line.start - req.start
-            rel_end = line.end - req.start
-            if rel_end <= 0 or rel_start >= dur:
-                continue
-            s_ts = format_ass_time(max(0.0, rel_start))
-            e_ts = format_ass_time(min(dur, rel_end))
             txt = wrap_korean_ass(line.text, max_chars=max_chars)
-            if txt:
+            if not txt:
+                continue
+            visible_slices = _subtract_time_ranges(float(line.start), float(line.end), hidden_ranges)
+            for abs_s, abs_e in visible_slices:
+                rel_start = abs_s - req.start
+                rel_end = abs_e - req.start
+                if rel_end <= 0 or rel_start >= dur:
+                    continue
+                s_ts = format_ass_time(max(0.0, rel_start))
+                e_ts = format_ass_time(min(dur, rel_end))
                 events.append(f"Dialogue: 1,{s_ts},{e_ts},Caption,,0,0,0,,{{\\an5\\pos(540,{cap_y_px})}}{txt}")
 
     output_path.write_text(header + "\n".join(events) + "\n", encoding="utf-8-sig")
@@ -588,6 +631,7 @@ def render_short_video(
     overlay_path = temp_dir / f"overlay_{render_id}.png"
     outro_png_path = temp_dir / f"outro_{render_id}.png"
     final_temp = temp_dir / f"out_{render_id}_{out_name}"
+    temp_files: List[Path] = [ass_path, overlay_path, outro_png_path, final_temp]
 
     ffmpeg_bin = get_ffmpeg_bin()
     try:
@@ -633,6 +677,39 @@ def render_short_video(
             base_cmd += ["-loop", "1", "-t", f"{outro_in_dur:.2f}", "-r", "30", "-i", str(outro_png_path)]
             outro_idx = next_idx
             next_idx += 1
+
+        # Decode up to 20 timed mid-clip overlays (scripture cards / custom images)
+        below_sub_overlays: List[dict] = []
+        above_sub_overlays: List[dict] = []
+        for idx, ov in enumerate((req.timed_overlays or [])[:20]):
+            rel_start = max(0.0, round(float(ov.start) - req.start, 3))
+            rel_end = min(duration, round(float(ov.end) - req.start, 3))
+            ov_dur = round(rel_end - rel_start, 3)
+            if ov_dur < 0.1:
+                continue
+            tov_path = temp_dir / f"tov_{render_id}_{idx}.png"
+            if not _decode_data_url_png(ov.png_data, tov_path):
+                continue
+            temp_files.append(tov_path)
+            fade_d = round(min(max(0.0, float(ov.fade_sec)), ov_dur * 0.4, 1.0), 2)
+            if fade_d >= 0.05:
+                base_cmd += ["-loop", "1", "-t", f"{ov_dur:.3f}", "-r", "30", "-i", str(tov_path)]
+            else:
+                base_cmd += ["-i", str(tov_path)]
+            meta = {
+                "idx": idx,
+                "input_idx": next_idx,
+                "rel_start": rel_start,
+                "rel_end": rel_end,
+                "ov_dur": ov_dur,
+                "fade_d": fade_d,
+                "layer": ov.layer,
+            }
+            next_idx += 1
+            if ov.layer == "below_sub":
+                below_sub_overlays.append(meta)
+            else:
+                above_sub_overlays.append(meta)
 
         # Video framing expression
         zoom = max(1.0, min(2.2, float(req.video_zoom) / 100.0))
@@ -713,7 +790,52 @@ def render_short_video(
         if apply_main_vfade:
             v_fade_str = f",fade=t=out:st={max(0.0, duration - fade_sec):.2f}:d={fade_sec:.2f}"
 
-        v_chain += f";{cur_v}{ass_expr}{v_fade_str},fps=30,format=yuv420p,setsar=1[v_main]"
+        def _apply_timed_overlays(stream_in: str, items: List[dict], prefix: str) -> Tuple[str, str]:
+            expr_parts: List[str] = []
+            cur = stream_in
+            for j, item in enumerate(items):
+                tag = f"tov_{prefix}_{j}"
+                out_tag = f"[v_{prefix}_{j}]"
+                iidx = item["input_idx"]
+                rs = item["rel_start"]
+                re_ = item["rel_end"]
+                od = item["ov_dur"]
+                fd = item["fade_d"]
+                if fd >= 0.05:
+                    fade_out_st = max(0.0, od - fd)
+                    expr_parts.append(
+                        f"[{iidx}:v]scale=1080:1920,format=rgba,"
+                        f"fade=t=in:st=0:d={fd:.2f}:alpha=1,"
+                        f"fade=t=out:st={fade_out_st:.3f}:d={fd:.2f}:alpha=1,"
+                        f"setpts=PTS-STARTPTS+{rs:.3f}/TB[{tag}]"
+                    )
+                    expr_parts.append(
+                        f"{cur}[{tag}]overlay=0:0:format=auto:eof_action=pass:shortest=0:"
+                        f"enable='between(t,{rs:.3f},{re_:.3f})'{out_tag}"
+                    )
+                else:
+                    expr_parts.append(f"[{iidx}:v]scale=1080:1920,format=rgba[{tag}]")
+                    expr_parts.append(
+                        f"{cur}[{tag}]overlay=0:0:format=auto:"
+                        f"enable='between(t,{rs:.3f},{re_:.3f})'{out_tag}"
+                    )
+                cur = out_tag
+            return (";" + ";".join(expr_parts)) if expr_parts else "", cur
+
+        if below_sub_overlays or above_sub_overlays:
+            v_chain += f";{cur_v}setpts=PTS-STARTPTS,fps=30,format=yuv420p[v_pre_tov]"
+            cur_v = "[v_pre_tov]"
+            if below_sub_overlays:
+                b_expr, cur_v = _apply_timed_overlays(cur_v, below_sub_overlays, "bsub")
+                v_chain += b_expr
+            v_chain += f";{cur_v}{ass_expr}[v_sub]"
+            cur_v = "[v_sub]"
+            if above_sub_overlays:
+                a_expr, cur_v = _apply_timed_overlays(cur_v, above_sub_overlays, "asub")
+                v_chain += a_expr
+            v_chain += f";{cur_v}{v_fade_str.lstrip(',') + ',' if v_fade_str else ''}fps=30,format=yuv420p,setsar=1[v_main]"
+        else:
+            v_chain += f";{cur_v}{ass_expr}{v_fade_str},fps=30,format=yuv420p,setsar=1[v_main]"
 
         # Single-pass Outro Composite & Transition (matched 1/90000 timebase avoids xfade mismatch)
         if outro_idx is not None:
@@ -870,7 +992,7 @@ def render_short_video(
             "duration_sec": total_dur,
         }
     finally:
-        for tf in (ass_path, overlay_path, outro_png_path, final_temp):
+        for tf in temp_files:
             try:
                 tf.unlink(missing_ok=True)
             except Exception:

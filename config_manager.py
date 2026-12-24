@@ -39,7 +39,7 @@ def _resolve_user_config_dir() -> Path:
     return Path(os.getenv("XDG_DATA_HOME", str(Path.home() / ".local" / "share"))) / "SermonShortsStudio"
 
 
-APP_VERSION = "4.1.0"
+APP_VERSION = "4.2.0"
 GITHUB_REPO = "Roy-Chuu/sermon-shorts-studio"
 
 USER_CONFIG_DIR: Path = _resolve_user_config_dir()
@@ -50,6 +50,7 @@ JOBS_DIR: Path = DATA_DIR / "jobs"
 OUTPUTS_DIR: Path = DATA_DIR / "outputs"
 BGM_DIR: Path = DATA_DIR / "bgm"
 LOGOS_DIR: Path = DATA_DIR / "logos"
+MEDIA_DIR: Path = DATA_DIR / "media"
 FONTS_DIR: Path = DATA_DIR / "fonts"
 BIN_DIR: Path = DATA_DIR / "bin"
 UPDATES_DIR: Path = DATA_DIR / "updates"
@@ -115,7 +116,7 @@ def _merge_bgm_catalog(bundled_catalog: Path, target_catalog: Path) -> None:
 
 def ensure_dirs() -> None:
     USER_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    for d in (DATA_DIR, JOBS_DIR, OUTPUTS_DIR, BGM_DIR, LOGOS_DIR, FONTS_DIR, BIN_DIR, UPDATES_DIR):
+    for d in (DATA_DIR, JOBS_DIR, OUTPUTS_DIR, BGM_DIR, LOGOS_DIR, MEDIA_DIR, FONTS_DIR, BIN_DIR, UPDATES_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
     # When running frozen or with a separate DATA_DIR, seed bundled BGM files if missing

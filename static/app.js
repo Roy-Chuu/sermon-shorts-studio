@@ -188,6 +188,325 @@ const STYLE_PRESETS = {
   },
 };
 
+// 5 Worship / Praise Shorts Presets
+const WORSHIP_PRESETS = {
+  worshipLyricCinema: {
+    activePreset: "worshipLyricCinema",
+    layout: "crop",
+    vignetteOn: true, vignetteColor: "#09080f", vigTop: 58, vigBottom: 78,
+    frameOn: false, frameColor: "#ddd6fe", frameAlpha: 30,
+    videoZoom: 100, videoPanX: 0, videoPanY: 0, videoBrightness: -0.06, videoContrast: 1.06, videoSaturation: 0.96,
+    badgeOn: true, badgeStyle: "pill", badgeAlign: "center", badgeBg: "#4c1d95", badgeColor: "#fef08a", badgeSize: 32, badgeRadius: 16, badgeX: 540, badgeY: 230,
+    titleOn: true, titleFont: "Noto Serif KR", titleWeight: "700", titleSize: 78, lineHeight: 1.22, letterSpacing: -1, titleAlign: "center",
+    titleColor: "#f8fafc", accentColor: "#fde68a", hlColor: "#7c3aed",
+    titleStrokeOn: false, titleStrokeW: 4, titleStrokeColor: "#000000", titleShadowOn: true, titleShadowBlur: 20, titleShadowAlpha: 78, titleGlowOn: false, titleGlowColor: "#c4b5fd", titleGlowBlur: 22,
+    titleY: 310,
+    capOn: true, capFont: "Noto Serif KR", capSize: 58, capMaxChars: 16, capColor: "#fef9e7", capStrokeColor: "#09080f", capStrokeW: 3.5, capShadow: 2.5, capBold: true, capItalic: false,
+    subBgMode: "none", capBoxColor: "#141022", capBoxAlpha: 68, subBandH: 200, capY: 1380,
+    footerOn: true, footerSize: 28, footerColor: "#e2e8f0", footerY: 1715,
+    bgmFile: "", bgmVolume: 0,
+  },
+  worshipStageGlow: {
+    activePreset: "worshipStageGlow",
+    layout: "crop",
+    vignetteOn: true, vignetteColor: "#0b0718", vigTop: 64, vigBottom: 74,
+    frameOn: false, frameColor: "#f3c84b", frameAlpha: 32,
+    videoZoom: 104, videoPanX: 0, videoPanY: 0, videoBrightness: -0.05, videoContrast: 1.10, videoSaturation: 1.08,
+    badgeOn: true, badgeStyle: "outline", badgeAlign: "center", badgeBg: "#7c3aed", badgeColor: "#fef08a", badgeSize: 34, badgeRadius: 12, badgeX: 540, badgeY: 228,
+    titleOn: true, titleFont: "Paperlogy", titleWeight: "800", titleSize: 90, lineHeight: 1.14, letterSpacing: -2, titleAlign: "center",
+    titleColor: "#ffffff", accentColor: "#f3c84b", hlColor: "#7c3aed",
+    titleStrokeOn: false, titleStrokeW: 5, titleStrokeColor: "#000000", titleShadowOn: true, titleShadowBlur: 18, titleShadowAlpha: 72, titleGlowOn: true, titleGlowColor: "#f3c84b", titleGlowBlur: 24,
+    titleY: 300,
+    capOn: true, capFont: "Pretendard", capSize: 54, capMaxChars: 17, capColor: "#ffffff", capStrokeColor: "#1e1b4b", capStrokeW: 0, capShadow: 0, capBold: true, capItalic: false,
+    subBgMode: "box", capBoxColor: "#1e1b4b", capBoxAlpha: 64, subBandH: 190, capY: 1410,
+    footerOn: true, footerSize: 28, footerColor: "#ddd6fe", footerY: 1720,
+    bgmFile: "", bgmVolume: 0,
+  },
+  worshipAcousticWarm: {
+    activePreset: "worshipAcousticWarm",
+    layout: "blur", blurStrength: 26,
+    vignetteOn: true, vignetteColor: "#17120e", vigTop: 58, vigBottom: 68,
+    frameOn: true, frameColor: "#f5deb3", frameAlpha: 34,
+    videoZoom: 100, videoPanX: 0, videoPanY: 0, videoBrightness: 0.0, videoContrast: 1.03, videoSaturation: 0.94,
+    badgeOn: true, badgeStyle: "pill", badgeAlign: "center", badgeBg: "#6b4f3a", badgeColor: "#fef3c7", badgeSize: 32, badgeRadius: 12, badgeX: 540, badgeY: 270,
+    titleOn: true, titleFont: "Gowun Batang", titleWeight: "700", titleSize: 82, lineHeight: 1.24, letterSpacing: -1, titleAlign: "center",
+    titleColor: "#fdf6ec", accentColor: "#f6c97a", hlColor: "#78553b",
+    titleStrokeOn: false, titleStrokeW: 4, titleStrokeColor: "#17120e", titleShadowOn: true, titleShadowBlur: 18, titleShadowAlpha: 68, titleGlowOn: false,
+    titleY: 360,
+    capOn: true, capFont: "Gowun Batang", capSize: 52, capMaxChars: 17, capColor: "#fffaf0", capStrokeColor: "#1c130d", capStrokeW: 3, capShadow: 2, capBold: true, capItalic: false,
+    subBgMode: "none", capBoxColor: "#241911", capBoxAlpha: 72, subBandH: 200, capY: 1455,
+    footerOn: true, footerSize: 28, footerColor: "#e7d5be", footerY: 1720,
+    bgmFile: "", bgmVolume: 0,
+  },
+  worshipMinimalLyric: {
+    activePreset: "worshipMinimalLyric",
+    layout: "crop",
+    vignetteOn: true, vignetteColor: "#0a0c10", vigTop: 34, vigBottom: 70,
+    frameOn: false, frameColor: "#ffffff", frameAlpha: 25,
+    videoZoom: 100, videoPanX: 0, videoPanY: 0, videoBrightness: -0.02, videoContrast: 1.04, videoSaturation: 0.96,
+    badgeOn: false, badgeStyle: "pill", badgeAlign: "center", badgeBg: "#1e293b", badgeColor: "#f8fafc", badgeSize: 30, badgeRadius: 12, badgeX: 540, badgeY: 220,
+    titleOn: false, titleFont: "Pretendard", titleWeight: "700", titleSize: 72, lineHeight: 1.18, letterSpacing: -1, titleAlign: "center",
+    titleColor: "#f8fafc", accentColor: "#93c5fd", hlColor: "#2563eb",
+    titleStrokeOn: false, titleStrokeW: 4, titleStrokeColor: "#000000", titleShadowOn: true, titleShadowBlur: 14, titleShadowAlpha: 60, titleGlowOn: false,
+    titleY: 290,
+    capOn: true, capFont: "Pretendard", capSize: 60, capMaxChars: 15, capColor: "#ffffff", capStrokeColor: "#000000", capStrokeW: 3.5, capShadow: 2.5, capBold: true, capItalic: false,
+    subBgMode: "none", capBoxColor: "#000000", capBoxAlpha: 60, subBandH: 190, capY: 1360,
+    footerOn: true, footerSize: 26, footerColor: "#cbd5e1", footerY: 1715,
+    bgmFile: "", bgmVolume: 0,
+  },
+  worshipSplitStage: {
+    activePreset: "worshipSplitStage",
+    layout: "split",
+    splitTopPct: 18, splitBottomPct: 17, splitTopColor: "#161b26", splitBottomColor: "#0f172a",
+    splitTextureOn: false, splitDividerOn: true,
+    blurStrength: 24, videoZoom: 100, videoPanX: 0, videoPanY: 0, videoBrightness: 0.0, videoContrast: 1.05, videoSaturation: 1.04,
+    vignetteOn: false, vignetteColor: "#0f172a", vigTop: 40, vigBottom: 55,
+    frameOn: false, frameColor: "#f3c84b", frameAlpha: 45,
+    badgeOn: true, badgeStyle: "rect", badgeAlign: "center", badgeBg: "#f3c84b", badgeColor: "#0f172a", badgeSize: 30, badgeRadius: 6, badgeX: 540, badgeY: 88,
+    titleOn: true, titleFont: "Paperlogy", titleWeight: "800", titleSize: 78, lineHeight: 1.15, letterSpacing: -2, titleAlign: "center",
+    titleColor: "#f8fafc", accentColor: "#f3c84b", hlColor: "#7c3aed",
+    titleStrokeOn: false, titleStrokeW: 4, titleStrokeColor: "#000000", titleShadowOn: true, titleShadowBlur: 12, titleShadowAlpha: 48, titleGlowOn: false,
+    titleY: 162,
+    capOn: true, capFont: "Pretendard", capSize: 52, capMaxChars: 18, capColor: "#fef9e7", capStrokeColor: "#0f172a", capStrokeW: 2.5, capShadow: 1.5, capBold: true, capItalic: false,
+    subBgMode: "box", capBoxColor: "#0f172a", capBoxAlpha: 72, subBandH: 180, capY: 1495,
+    footerOn: true, footerSize: 28, footerColor: "#e2e8f0", footerY: 1705,
+    bgmFile: "", bgmVolume: 0,
+  },
+};
+
+// 5 Church Event / Performance Shorts Presets
+const EVENT_PRESETS = {
+  eventChristmasGold: {
+    activePreset: "eventChristmasGold",
+    layout: "crop",
+    vignetteOn: true, vignetteColor: "#280b12", vigTop: 72, vigBottom: 76,
+    frameOn: true, frameColor: "#f3c84b", frameAlpha: 68,
+    videoZoom: 100, videoPanX: 0, videoPanY: 0, videoBrightness: 0.0, videoContrast: 1.06, videoSaturation: 1.06,
+    badgeOn: true, badgeStyle: "pill", badgeAlign: "center", badgeBg: "#9f1239", badgeColor: "#fef08a", badgeSize: 34, badgeRadius: 14, badgeX: 540, badgeY: 235,
+    titleOn: true, titleFont: "Paperlogy", titleWeight: "800", titleSize: 94, lineHeight: 1.15, letterSpacing: -2, titleAlign: "center",
+    titleColor: "#fffaf0", accentColor: "#f3c84b", hlColor: "#be123c",
+    titleStrokeOn: false, titleStrokeW: 5, titleStrokeColor: "#280b12", titleShadowOn: true, titleShadowBlur: 18, titleShadowAlpha: 72, titleGlowOn: true, titleGlowColor: "#f3c84b", titleGlowBlur: 22,
+    titleY: 320,
+    capOn: true, capFont: "Pretendard", capSize: 52, capMaxChars: 17, capColor: "#ffffff", capStrokeColor: "#280b12", capStrokeW: 3.5, capShadow: 2, capBold: true, capItalic: false,
+    subBgMode: "box", capBoxColor: "#3b0a18", capBoxAlpha: 74, subBandH: 200, capY: 1445,
+    footerOn: true, footerSize: 30, footerColor: "#fde68a", footerY: 1715,
+    bgmFile: "", bgmVolume: 0,
+  },
+  eventStageWide: {
+    activePreset: "eventStageWide",
+    layout: "blur", blurStrength: 22,
+    vignetteOn: true, vignetteColor: "#111827", vigTop: 62, vigBottom: 68,
+    frameOn: true, frameColor: "#fb7185", frameAlpha: 38,
+    videoZoom: 100, videoPanX: 0, videoPanY: 0, videoBrightness: 0.01, videoContrast: 1.05, videoSaturation: 1.04,
+    badgeOn: true, badgeStyle: "pill", badgeAlign: "center", badgeBg: "#be123c", badgeColor: "#ffffff", badgeSize: 34, badgeRadius: 12, badgeX: 540, badgeY: 270,
+    titleOn: true, titleFont: "SUITE", titleWeight: "900", titleSize: 90, lineHeight: 1.16, letterSpacing: -2, titleAlign: "center",
+    titleColor: "#ffffff", accentColor: "#fde047", hlColor: "#be123c",
+    titleStrokeOn: false, titleStrokeW: 4, titleStrokeColor: "#000000", titleShadowOn: true, titleShadowBlur: 18, titleShadowAlpha: 68, titleGlowOn: false,
+    titleY: 360,
+    capOn: true, capFont: "Pretendard", capSize: 50, capMaxChars: 18, capColor: "#ffffff", capStrokeColor: "#111827", capStrokeW: 0, capShadow: 0, capBold: true, capItalic: false,
+    subBgMode: "box", capBoxColor: "#0f172a", capBoxAlpha: 76, subBandH: 200, capY: 1455,
+    footerOn: true, footerSize: 29, footerColor: "#fecdd3", footerY: 1720,
+    bgmFile: "", bgmVolume: 0,
+  },
+  eventFestivalPop: {
+    activePreset: "eventFestivalPop",
+    layout: "crop",
+    vignetteOn: true, vignetteColor: "#0c1222", vigTop: 60, vigBottom: 68,
+    frameOn: false, frameColor: "#facc15", frameAlpha: 45,
+    videoZoom: 104, videoPanX: 0, videoPanY: 0, videoBrightness: 0.02, videoContrast: 1.08, videoSaturation: 1.12,
+    badgeOn: true, badgeStyle: "rect", badgeAlign: "center", badgeBg: "#facc15", badgeColor: "#111827", badgeSize: 36, badgeRadius: 8, badgeX: 540, badgeY: 235,
+    titleOn: true, titleFont: "Jua", titleWeight: "700", titleSize: 104, lineHeight: 1.14, letterSpacing: -1, titleAlign: "center",
+    titleColor: "#ffffff", accentColor: "#facc15", hlColor: "#fb7185",
+    titleStrokeOn: true, titleStrokeW: 8, titleStrokeColor: "#111827", titleShadowOn: true, titleShadowBlur: 14, titleShadowAlpha: 68, titleGlowOn: false,
+    titleY: 320,
+    capOn: true, capFont: "Pretendard", capSize: 54, capMaxChars: 16, capColor: "#fef08a", capStrokeColor: "#111827", capStrokeW: 4.5, capShadow: 2, capBold: true, capItalic: false,
+    subBgMode: "none", capBoxColor: "#111827", capBoxAlpha: 74, subBandH: 200, capY: 1450,
+    footerOn: true, footerSize: 30, footerColor: "#f8fafc", footerY: 1720,
+    bgmFile: "", bgmVolume: 0,
+  },
+  eventRecitalClassic: {
+    activePreset: "eventRecitalClassic",
+    layout: "split",
+    splitTopPct: 19, splitBottomPct: 17, splitTopColor: "#f4efe6", splitBottomColor: "#1e293b",
+    splitTextureOn: true, splitDividerOn: true,
+    blurStrength: 24, videoZoom: 100, videoPanX: 0, videoPanY: 0, videoBrightness: 0.0, videoContrast: 1.03, videoSaturation: 1.0,
+    vignetteOn: false, vignetteColor: "#1e293b", vigTop: 40, vigBottom: 55,
+    frameOn: false, frameColor: "#d9b978", frameAlpha: 55,
+    badgeOn: true, badgeStyle: "pill", badgeAlign: "center", badgeBg: "#1e293b", badgeColor: "#f3c84b", badgeSize: 30, badgeRadius: 12, badgeX: 540, badgeY: 88,
+    titleOn: true, titleFont: "MaruBuri", titleWeight: "700", titleSize: 78, lineHeight: 1.18, letterSpacing: -1, titleAlign: "center",
+    titleColor: "#1e293b", accentColor: "#9f1239", hlColor: "#f3c84b",
+    titleStrokeOn: false, titleStrokeW: 4, titleStrokeColor: "#ffffff", titleShadowOn: false, titleShadowBlur: 8, titleShadowAlpha: 25, titleGlowOn: false,
+    titleY: 162,
+    capOn: true, capFont: "Noto Serif KR", capSize: 48, capMaxChars: 18, capColor: "#ffffff", capStrokeColor: "#0f172a", capStrokeW: 2.5, capShadow: 1.5, capBold: true, capItalic: false,
+    subBgMode: "box", capBoxColor: "#1e293b", capBoxAlpha: 76, subBandH: 180, capY: 1500,
+    footerOn: true, footerSize: 28, footerColor: "#e2e8f0", footerY: 1705,
+    bgmFile: "", bgmVolume: 0,
+  },
+  eventHighlightClean: {
+    activePreset: "eventHighlightClean",
+    layout: "crop",
+    vignetteOn: true, vignetteColor: "#090d16", vigTop: 44, vigBottom: 56,
+    frameOn: false, frameColor: "#ffffff", frameAlpha: 30,
+    videoZoom: 100, videoPanX: 0, videoPanY: 0, videoBrightness: 0.01, videoContrast: 1.04, videoSaturation: 1.04,
+    badgeOn: true, badgeStyle: "pill", badgeAlign: "left", badgeBg: "#0f766e", badgeColor: "#ffffff", badgeSize: 32, badgeRadius: 10, badgeX: 56, badgeY: 112,
+    titleOn: true, titleFont: "Pretendard", titleWeight: "800", titleSize: 80, lineHeight: 1.16, letterSpacing: -2, titleAlign: "left",
+    titleColor: "#ffffff", accentColor: "#5eead4", hlColor: "#0f766e",
+    titleStrokeOn: false, titleStrokeW: 4, titleStrokeColor: "#000000", titleShadowOn: true, titleShadowBlur: 16, titleShadowAlpha: 60, titleGlowOn: false,
+    titleY: 190,
+    capOn: false, capFont: "Pretendard", capSize: 48, capMaxChars: 18, capColor: "#ffffff", capStrokeColor: "#000000", capStrokeW: 3, capShadow: 1.5, capBold: true, capItalic: false,
+    subBgMode: "box", capBoxColor: "#0f172a", capBoxAlpha: 72, subBandH: 190, capY: 1470,
+    footerOn: true, footerSize: 28, footerColor: "#e2e8f0", footerY: 1720,
+    bgmFile: "", bgmVolume: 0,
+  },
+};
+
+const STUDIO_MODES = {
+  sermon: {
+    id: "sermon",
+    label: "설교",
+    storageKey: "sermonShortsV4_draft",
+    presets: STYLE_PRESETS,
+    presetMeta: [
+      { id: "splitCleanHeader", label: "3단 분할 클린 헤더", cls: "split" },
+      { id: "coralBadge", label: "코랄 뱃지 클래식", cls: "coral" },
+      { id: "roseEditorial", label: "로즈 에디토리얼", cls: "rose" },
+      { id: "forestSerif", label: "감성 명조 묵상형", cls: "forest" },
+      { id: "navyClassic", label: "딥 네이비 밴드", cls: "" },
+      { id: "yellowImpact", label: "옐로우 임팩트", cls: "yellow" },
+      { id: "blurCinema", label: "16:9 블러 액자", cls: "" },
+      { id: "minimalBroadcast", label: "모던 화이트 미니멀", cls: "" },
+    ],
+    defaultPreset: "splitCleanHeader",
+    defaultSkipAi: false,
+    defaultBgmOnFirstLoad: true,
+    sampleContent: {
+      badgeText: "누가복음 1:46-50",
+      mainTitle: "대대에 {c}이르는도다!{/c}",
+      footerText: "2026.12.20 주일예배 말씀 · 은혜교회",
+      outroText: "함께 예배드립니다\n{c}주님의 이름으로 축복합니다{/c}",
+      sampleSubs: [
+        { start: 0, end: 4.5, text: "실제 설교 음성이 그대로 자막으로 표시됩니다." },
+        { start: 4.5, end: 9.0, text: "3단 분할 클린 헤더 프리셋이 기본 적용되었습니다." },
+      ],
+    },
+    uiLabels: {
+      srcCardTitle: "▶ 설교 영상 분석 (원문 그대로 STT + AI 5구간 추천)",
+      lblChurchName: "교회명 (하단 표기)",
+      lblPastorName: "목사님 성함",
+      pastorPlaceholder: "예: 홍길동 목사",
+      recentJobsTitle: "📂 최근 분석한 설교 목록",
+      clipListTitle: "✨ AI 추천 하이라이트 5구간",
+      subTimelineTitle: "📝 원문 자막 타임라인 (수정 즉시 반영)",
+      badgeCardTitle: "🏷 상단 소제목 / 성경 본문 (뱃지)",
+      badgePlaceholder: "예: 누가복음 1:46-50 · 기다림이 힘든 이유",
+      metaCardTitle: "⛪ 하단 설교 정보 표기 (자동 조합 · 줄바꿈 가능)",
+      lblMetaDate: "설교 날짜",
+      lblMetaScripture: "성경 본문",
+      metaScripturePh: "누가복음 1:46-50",
+      lblMetaSermonTitle: "원래 설교 제목",
+      metaTitlePh: "예: 대대에 이르는도다",
+      lblMetaChurchPastor: "교회명 · 설교자",
+      metaChurchPh: "예: 은혜교회 · 홍길동 목사",
+      capStyleCardTitle: "💬 설교 음성 자막 스타일 (FFmpeg ASS 1:1 매칭)",
+      analyzeBtnText: "영상 분석 및 5구간 추천 시작",
+    },
+  },
+  worship: {
+    id: "worship",
+    label: "찬양",
+    storageKey: "sermonShortsV4_draft_worship",
+    presets: WORSHIP_PRESETS,
+    presetMeta: [
+      { id: "worshipLyricCinema", label: "시네마틱 가사형", cls: "purple" },
+      { id: "worshipStageGlow", label: "라이브 무대 글로우", cls: "gold" },
+      { id: "worshipAcousticWarm", label: "어쿠스틱 16:9 블러", cls: "teal" },
+      { id: "worshipMinimalLyric", label: "미니멀 리릭 집중", cls: "" },
+      { id: "worshipSplitStage", label: "와이드 무대 3단 분할", cls: "purple" },
+    ],
+    defaultPreset: "worshipLyricCinema",
+    defaultSkipAi: true,
+    defaultBgmOnFirstLoad: false,
+    sampleContent: {
+      badgeText: "주일 2부 찬양 · 경배",
+      mainTitle: "주의 은혜가 {c}넘치네{/c}",
+      footerText: "은혜로다 · 은혜교회 찬양팀",
+      outroText: "함께 찬양으로 고백합니다\n{c}주님께 모든 영광을{/c}",
+      sampleSubs: [
+        { start: 0, end: 4.5, text: "내가 누려왔던 모든 것들이" },
+        { start: 4.5, end: 9.0, text: "내가 지나왔던 모든 시간이" },
+      ],
+    },
+    uiLabels: {
+      srcCardTitle: "🎸 찬양·워십 영상 불러오기 (원음 유지 · 빠른 편집 기본)",
+      lblChurchName: "교회 / 찬양팀명",
+      lblPastorName: "인도자 / 보컬 (선택)",
+      pastorPlaceholder: "예: 청년부 찬양팀",
+      recentJobsTitle: "📂 최근 불러온 찬양·영상 목록",
+      clipListTitle: "🎵 구간 선택 / 하이라이트",
+      subTimelineTitle: "🎼 가사 자막 타임라인 (일괄 입력 지원)",
+      badgeCardTitle: "🏷 상단 곡명 / 예배 태그 (뱃지)",
+      badgePlaceholder: "예: 은혜 · 주일오후 찬양예배",
+      metaCardTitle: "🎸 하단 곡·찬양팀 정보 표기",
+      lblMetaDate: "예배 날짜",
+      lblMetaScripture: "곡 제목",
+      metaScripturePh: "예: 은혜",
+      lblMetaSermonTitle: "예배명 / 부제",
+      metaTitlePh: "예: 주일 2부 찬양",
+      lblMetaChurchPastor: "교회명 · 찬양팀",
+      metaChurchPh: "예: 은혜교회 찬양팀",
+      capStyleCardTitle: "🎼 찬양 가사 자막 스타일 (원음 보존 추천)",
+      analyzeBtnText: "찬양 영상 불러오기 (AI 생략 시 즉시 편집)",
+    },
+  },
+  event: {
+    id: "event",
+    label: "행사",
+    storageKey: "sermonShortsV4_draft_event",
+    presets: EVENT_PRESETS,
+    presetMeta: [
+      { id: "eventChristmasGold", label: "성탄 골드 & 크림슨", cls: "crimson" },
+      { id: "eventStageWide", label: "무대 전체 16:9 블러", cls: "gold" },
+      { id: "eventFestivalPop", label: "행사·청년부 팝", cls: "yellow" },
+      { id: "eventRecitalClassic", label: "클래식 음악회·성가대", cls: "split" },
+      { id: "eventHighlightClean", label: "행사 스케치 클린형", cls: "teal" },
+    ],
+    defaultPreset: "eventChristmasGold",
+    defaultSkipAi: true,
+    defaultBgmOnFirstLoad: false,
+    sampleContent: {
+      badgeText: "2026 성탄 감사 발표회",
+      mainTitle: "기쁘다 구주 {c}오셨네!{/c}",
+      footerText: "2026.12.25 성탄축하발표회 · 은혜교회",
+      outroText: "함께 웃고 기뻐한 날\n{c}메리 크리스마스!{/c}",
+      sampleSubs: [
+        { start: 0, end: 4.0, text: "하늘에는 영광, 땅에는 평화!" },
+        { start: 4.0, end: 8.5, text: "모두 함께 축복의 무대를 즐겨주세요" },
+      ],
+    },
+    uiLabels: {
+      srcCardTitle: "🎉 행사·공연 영상 불러오기 (빠른 편집 · AI 선택)",
+      lblChurchName: "교회 / 부서명",
+      lblPastorName: "출연팀 / 담당 (선택)",
+      pastorPlaceholder: "예: 아동부 · 성가대",
+      recentJobsTitle: "📂 최근 불러온 행사·영상 목록",
+      clipListTitle: "🎬 하이라이트 / 편집 구간",
+      subTimelineTitle: "📝 행사 자막 타임라인 (수정 즉시 반영)",
+      badgeCardTitle: "🏷 상단 행사명 / 순서 태그 (뱃지)",
+      badgePlaceholder: "예: 2026 성탄 발표회 · 유치부 무대",
+      metaCardTitle: "🎉 하단 행사 정보 표기",
+      lblMetaDate: "행사 날짜",
+      lblMetaScripture: "순서 / 프로그램명",
+      metaScripturePh: "예: 유치부 워십",
+      lblMetaSermonTitle: "행사 제목",
+      metaTitlePh: "예: 성탄 감사 발표회",
+      lblMetaChurchPastor: "교회명 · 출연팀",
+      metaChurchPh: "예: 은혜교회 · 유치부",
+      capStyleCardTitle: "💬 행사 자막 스타일 (FFmpeg ASS 1:1 매칭)",
+      analyzeBtnText: "행사 영상 불러오기 (AI 생략 시 즉시 편집)",
+    },
+  },
+};
+
 const DEFAULT_STATE = {
   ...STYLE_PRESETS.splitCleanHeader,
   badgeText: "누가복음 1:46-50",
@@ -244,16 +563,26 @@ const DEFAULT_STATE = {
   snapGuideOn: true,
 };
 
+const STORAGE_MODE_KEY = "sermonShortsV4_studioMode";
 const STORAGE_DRAFT_KEY = "sermonShortsV4_draft";
 const STORAGE_PRESETS_KEY = "sermonShortsV4_myPresets";
 
-let state = loadDraftState();
+let studioMode = (() => {
+  try {
+    const saved = localStorage.getItem(STORAGE_MODE_KEY);
+    return STUDIO_MODES[saved] ? saved : "sermon";
+  } catch { return "sermon"; }
+})();
+
+let state = loadDraftState(studioMode);
 let currentJob = null;
-let currentSubs = [
-  { start: 0, end: 4.5, text: "실제 설교 음성이 그대로 자막으로 표시됩니다." },
-  { start: 4.5, end: 9.0, text: "3단 분할 클린 헤더 프리셋이 기본 적용되었습니다." },
-];
+let currentSubs = JSON.parse(JSON.stringify(STUDIO_MODES[studioMode].sampleContent.sampleSubs));
 let activeSubIdx = 0;
+let timedOverlays = [];
+let selectedOverlayId = null;
+let pinOverlayPreview = true;
+let mediaFiles = [];
+let mediaImgCache = {};
 let bgmTracks = [];
 let logoFiles = [];
 let logoImg = null;
@@ -386,18 +715,104 @@ function getStoneTextureCanvas() {
 }
 
 // ---------- Persistence & History ----------
-function loadDraftState() {
+function _buildModeDefaultState(mode) {
+  const m = STUDIO_MODES[mode] || STUDIO_MODES.sermon;
+  const preset = m.presets[m.defaultPreset] || STYLE_PRESETS.splitCleanHeader;
+  return {
+    ...DEFAULT_STATE,
+    ...preset,
+    badgeText: m.sampleContent.badgeText,
+    mainTitle: m.sampleContent.mainTitle,
+    footerText: m.sampleContent.footerText,
+    outroText: m.sampleContent.outroText,
+  };
+}
+
+function loadDraftState(mode = studioMode) {
+  const m = STUDIO_MODES[mode] || STUDIO_MODES.sermon;
   try {
-    const raw = localStorage.getItem(STORAGE_DRAFT_KEY);
-    if (!raw) return { ...DEFAULT_STATE };
-    return { ...DEFAULT_STATE, ...JSON.parse(raw) };
+    const raw = localStorage.getItem(m.storageKey);
+    if (!raw) return _buildModeDefaultState(mode);
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && parsed.state) {
+      return { ..._buildModeDefaultState(mode), ...parsed.state };
+    }
+    return { ..._buildModeDefaultState(mode), ...parsed };
   } catch {
-    return { ...DEFAULT_STATE };
+    return _buildModeDefaultState(mode);
   }
 }
 
+function _readMetaFields() {
+  return {
+    metaDate: document.getElementById("metaDate")?.value || "",
+    metaScripture: document.getElementById("metaScripture")?.value || "",
+    metaSermonTitle: document.getElementById("metaSermonTitle")?.value || "",
+    metaChurchPastor: document.getElementById("metaChurchPastor")?.value || "",
+  };
+}
+
+function _applyMetaFields(meta = {}) {
+  ["metaDate", "metaScripture", "metaSermonTitle", "metaChurchPastor"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = meta[id] || "";
+  });
+}
+
 function saveDraftState() {
-  try { localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(state)); } catch {}
+  const m = STUDIO_MODES[studioMode] || STUDIO_MODES.sermon;
+  try {
+    localStorage.setItem(STORAGE_MODE_KEY, studioMode);
+    localStorage.setItem(m.storageKey, JSON.stringify({
+      state,
+      currentSubs,
+      timedOverlays,
+      meta: _readMetaFields(),
+      skipAi: !!document.getElementById("skipAiAnalyze")?.checked,
+    }));
+  } catch {}
+}
+
+function loadModeWorkspace(mode) {
+  const m = STUDIO_MODES[mode] || STUDIO_MODES.sermon;
+  try {
+    const raw = localStorage.getItem(m.storageKey);
+    if (!raw) {
+      return {
+        state: _buildModeDefaultState(mode),
+        currentSubs: JSON.parse(JSON.stringify(m.sampleContent.sampleSubs)),
+        timedOverlays: [],
+        meta: {},
+        skipAi: m.defaultSkipAi,
+      };
+    }
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && parsed.state) {
+      return {
+        state: { ..._buildModeDefaultState(mode), ...parsed.state },
+        currentSubs: Array.isArray(parsed.currentSubs) ? parsed.currentSubs : JSON.parse(JSON.stringify(m.sampleContent.sampleSubs)),
+        timedOverlays: Array.isArray(parsed.timedOverlays) ? parsed.timedOverlays : [],
+        meta: parsed.meta || {},
+        skipAi: typeof parsed.skipAi === "boolean" ? parsed.skipAi : m.defaultSkipAi,
+      };
+    }
+    // Backward compatibility with v4.1 flat sermon draft
+    return {
+      state: { ..._buildModeDefaultState(mode), ...parsed },
+      currentSubs: JSON.parse(JSON.stringify(m.sampleContent.sampleSubs)),
+      timedOverlays: [],
+      meta: {},
+      skipAi: m.defaultSkipAi,
+    };
+  } catch {
+    return {
+      state: _buildModeDefaultState(mode),
+      currentSubs: JSON.parse(JSON.stringify(m.sampleContent.sampleSubs)),
+      timedOverlays: [],
+      meta: {},
+      skipAi: m.defaultSkipAi,
+    };
+  }
 }
 
 function listMyPresets() {
@@ -405,11 +820,15 @@ function listMyPresets() {
 }
 
 function captureSnap() {
-  return { stateJson: JSON.stringify(state), subsJson: JSON.stringify(currentSubs) };
+  return {
+    stateJson: JSON.stringify(state),
+    subsJson: JSON.stringify(currentSubs),
+    overlaysJson: JSON.stringify(timedOverlays),
+  };
 }
 
 function snapsEqual(a, b) {
-  return a && b && a.stateJson === b.stateJson && a.subsJson === b.subsJson;
+  return a && b && a.stateJson === b.stateJson && a.subsJson === b.subsJson && a.overlaysJson === b.overlaysJson;
 }
 
 function updateHistoryUI() {
@@ -438,10 +857,17 @@ function scheduleHistory(delay = 360) {
 
 function restoreSnap(snap) {
   if (!snap) return;
-  state = { ...DEFAULT_STATE, ...JSON.parse(snap.stateJson) };
+  state = { ..._buildModeDefaultState(studioMode), ...JSON.parse(snap.stateJson) };
   currentSubs = JSON.parse(snap.subsJson);
+  timedOverlays = snap.overlaysJson ? JSON.parse(snap.overlaysJson) : [];
+  if (selectedOverlayId && !timedOverlays.some((o) => o.id === selectedOverlayId)) {
+    selectedOverlayId = timedOverlays[0]?.id || null;
+  }
   syncInputsFromState();
   renderSubEditor();
+  renderOverlayList();
+  renderOverlayEditor();
+  renderTimelineMarkers();
   applyVideoStyle();
   loadLogoImageFromState();
   loadFontsAndRender();
@@ -1129,6 +1555,324 @@ function getPreviewCaptionText() {
   return currentSubs[0]?.text || "";
 }
 
+// ---------- Timed Overlays (Scripture Cards & Resizable Images) ----------
+function ensureMediaImageLoaded(filename) {
+  if (!filename) return null;
+  if (mediaImgCache[filename]) return mediaImgCache[filename].complete && mediaImgCache[filename].naturalWidth > 0 ? mediaImgCache[filename] : null;
+  const img = new Image();
+  mediaImgCache[filename] = img;
+  img.onload = () => renderCanvas();
+  img.onerror = () => { delete mediaImgCache[filename]; renderCanvas(); };
+  img.src = `/api/media/${encodeURIComponent(filename)}`;
+  return null;
+}
+
+function _wrapRichLines(targetCtx, text, maxWidthPx, fontFamily, fontWeight, fontSize, letterSpacing) {
+  const rawLines = String(text || "").replace(/\r/g, "").split("\n");
+  const out = [];
+  targetCtx.save();
+  targetCtx.font = `${fontWeight} ${fontSize}px "${fontFamily}", "Noto Sans KR", "Malgun Gothic", sans-serif`;
+  for (const raw of rawLines) {
+    if (!raw.trim()) { out.push(""); continue; }
+    // Measure stripped text to avoid splitting inside {tag}...{/tag} pairs
+    const plain = raw.replace(/\{[^}]+\}/g, "");
+    if (measureTextSp(targetCtx, plain, letterSpacing) <= maxWidthPx) {
+      out.push(raw);
+      continue;
+    }
+    const words = raw.split(" ");
+    let cur = "";
+    for (const w of words) {
+      const cand = cur ? `${cur} ${w}` : w;
+      const candPlain = cand.replace(/\{[^}]+\}/g, "");
+      if (cur && measureTextSp(targetCtx, candPlain, letterSpacing) > maxWidthPx) {
+        out.push(cur);
+        cur = w;
+      } else {
+        cur = cand;
+      }
+    }
+    if (cur) out.push(cur);
+  }
+  targetCtx.restore();
+  return out;
+}
+
+function _getActiveOverlaysForCanvas() {
+  if (showingOutroPreview) return [];
+  if (isPlayingPreview && videoEl.src) {
+    const t = videoEl.currentTime;
+    return timedOverlays
+      .filter((ov) => t >= Number(ov.start) && t <= Number(ov.end))
+      .map((ov) => {
+        const s = Number(ov.start), e = Number(ov.end);
+        const dur = Math.max(0.1, e - s);
+        const fade = Math.min(Math.max(0, Number(ov.fadeSec ?? 0.25)), dur * 0.4, 1.0);
+        let alpha = 1.0;
+        if (fade >= 0.05) {
+          if (t - s < fade) alpha = Math.max(0, (t - s) / fade);
+          else if (e - t < fade) alpha = Math.max(0, (e - t) / fade);
+        }
+        return { ov, alpha };
+      });
+  }
+  if (pinOverlayPreview && selectedOverlayId) {
+    const sel = timedOverlays.find((o) => o.id === selectedOverlayId);
+    if (sel) return [{ ov: sel, alpha: 1.0 }];
+  }
+  const t = videoEl.src ? videoEl.currentTime : Number(state.clipStart || 0);
+  return timedOverlays
+    .filter((ov) => t >= Number(ov.start) && t <= Number(ov.end))
+    .map((ov) => ({ ov, alpha: 1.0 }));
+}
+
+function drawTimedOverlay(targetCtx, ov, alpha = 1.0, recordHits = false) {
+  if (!ov) return;
+  const W = 1080, H = 1920;
+  targetCtx.save();
+  targetCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+  if (ov.kind === "scripture") {
+    const oStyle = ov.style || "full";
+    const bgColor = ov.bgColor || (oStyle === "fullWarm" ? "#f5efe2" : "#0f172a");
+    const bgOpacity = ov.bgOpacity !== undefined ? Number(ov.bgOpacity) : (oStyle === "banner" ? 86 : 94);
+    const textColor = ov.textColor || (oStyle === "fullWarm" ? "#1e293b" : "#f8fafc");
+    const accentColor = ov.accentColor || (oStyle === "fullWarm" ? "#8b5e3c" : "#f3c84b");
+    const fontFamily = ov.font || "Noto Serif KR";
+    const fontSize = Math.max(30, Math.min(96, Number(ov.fontSize) || 54));
+    const lineH = fontSize * Math.max(1.1, Math.min(2.0, Number(ov.lineHeight) || 1.45));
+    const align = ov.align || "center";
+    const cx = Number(ov.x) || 540;
+    const cy = Number(ov.y) || 960;
+    const cardW = Math.max(480, Math.min(1040, Number(ov.cardWidth) || 900));
+    const padX = oStyle === "full" || oStyle === "fullWarm" ? 72 : 54;
+    const wrapW = Math.max(260, cardW - padX * 2);
+
+    const refStr = String(ov.refText || "").trim();
+    const bodyLines = _wrapRichLines(targetCtx, ov.bodyText || "", wrapW, fontFamily, "600", fontSize, -0.5);
+    const refBlockH = refStr ? Math.round(fontSize * 1.15) : 0;
+    const bodyH = Math.max(lineH, bodyLines.length * lineH);
+    const cardPadY = 64;
+    const boxH = refBlockH + bodyH + cardPadY * 2;
+    const boxX = cx - cardW / 2;
+    const boxY = cy - boxH / 2;
+
+    if (oStyle === "full") {
+      targetCtx.fillStyle = hexToRgba(bgColor, bgOpacity);
+      targetCtx.fillRect(0, 0, W, H);
+      const rg = targetCtx.createRadialGradient(W / 2, cy, 40, W / 2, cy, 760);
+      rg.addColorStop(0, "rgba(255,255,255,0.09)");
+      rg.addColorStop(1, "rgba(0,0,0,0.18)");
+      targetCtx.fillStyle = rg;
+      targetCtx.fillRect(0, 0, W, H);
+      targetCtx.strokeStyle = hexToRgba(accentColor, 38);
+      targetCtx.lineWidth = 3;
+      targetCtx.strokeRect(56, 86, W - 112, H - 172);
+    } else if (oStyle === "fullWarm") {
+      targetCtx.fillStyle = hexToRgba(bgColor, bgOpacity);
+      targetCtx.fillRect(0, 0, W, H);
+      const pat = targetCtx.createPattern(getStoneTextureCanvas(), "repeat");
+      if (pat) {
+        targetCtx.save();
+        targetCtx.globalAlpha *= 0.85;
+        targetCtx.fillStyle = pat;
+        targetCtx.fillRect(0, 0, W, H);
+        targetCtx.restore();
+      }
+      targetCtx.strokeStyle = hexToRgba(accentColor, 48);
+      targetCtx.lineWidth = 4;
+      targetCtx.strokeRect(54, 84, W - 108, H - 168);
+      targetCtx.strokeStyle = hexToRgba(accentColor, 26);
+      targetCtx.lineWidth = 2;
+      targetCtx.strokeRect(72, 102, W - 144, H - 204);
+    } else if (oStyle === "videoCover") {
+      const { topH, winH } = state.layout === "split" ? getSplitMetrics() : { topH: 360, winH: 1200 };
+      targetCtx.fillStyle = hexToRgba(bgColor, bgOpacity);
+      targetCtx.fillRect(0, topH, W, winH);
+      targetCtx.fillStyle = hexToRgba(accentColor, 80);
+      targetCtx.fillRect(0, topH, W, 5);
+      targetCtx.fillRect(0, topH + winH - 5, W, 5);
+    } else if (oStyle === "card") {
+      targetCtx.fillStyle = "rgba(8, 12, 20, 0.68)";
+      targetCtx.fillRect(0, 0, W, H);
+      targetCtx.save();
+      targetCtx.shadowColor = "rgba(0,0,0,0.52)";
+      targetCtx.shadowBlur = 42;
+      targetCtx.fillStyle = hexToRgba(bgColor, bgOpacity);
+      roundRect(targetCtx, boxX, boxY, cardW, boxH, 32);
+      targetCtx.fill();
+      targetCtx.shadowColor = "transparent";
+      targetCtx.strokeStyle = hexToRgba(accentColor, 68);
+      targetCtx.lineWidth = 3.5;
+      roundRect(targetCtx, boxX, boxY, cardW, boxH, 32);
+      targetCtx.stroke();
+      targetCtx.restore();
+    } else {
+      // banner: floating translucent box with no full-screen dim
+      targetCtx.save();
+      targetCtx.shadowColor = "rgba(0,0,0,0.40)";
+      targetCtx.shadowBlur = 24;
+      targetCtx.fillStyle = hexToRgba(bgColor, bgOpacity);
+      roundRect(targetCtx, boxX, boxY, cardW, boxH, 24);
+      targetCtx.fill();
+      targetCtx.shadowColor = "transparent";
+      targetCtx.strokeStyle = hexToRgba(accentColor, 55);
+      targetCtx.lineWidth = 2.5;
+      roundRect(targetCtx, boxX, boxY, cardW, boxH, 24);
+      targetCtx.stroke();
+      targetCtx.restore();
+    }
+
+    // Accent bar above reference/body
+    const contentTopY = cy - (refBlockH + bodyH) / 2;
+    targetCtx.fillStyle = accentColor;
+    roundRect(targetCtx, cx - 54, contentTopY - 26, 108, 6, 3);
+    targetCtx.fill();
+
+    // Reference header
+    let bodyTopY = contentTopY;
+    if (refStr) {
+      const refSz = Math.round(Math.max(28, fontSize * 0.62));
+      targetCtx.save();
+      targetCtx.font = `700 ${refSz}px "Pretendard", "${fontFamily}", "Noto Sans KR", sans-serif`;
+      targetCtx.fillStyle = accentColor;
+      targetCtx.textAlign = align === "left" ? "left" : "center";
+      targetCtx.textBaseline = "middle";
+      const rx = align === "left" ? boxX + padX : cx;
+      targetCtx.fillText(refStr, rx, contentTopY + refBlockH * 0.38);
+      targetCtx.restore();
+      bodyTopY = contentTopY + refBlockH + 6;
+    }
+
+    // Rich-text Scripture body lines
+    bodyLines.forEach((ln, idx) => {
+      if (!ln) return;
+      drawRichLine(targetCtx, ln, {
+        align,
+        centerX: cx,
+        topY: bodyTopY + idx * lineH,
+        baseSize: fontSize,
+        defaultColor: textColor,
+        accentColor,
+        hlColor: accentColor,
+        fontFamily,
+        fontWeight: "600",
+        letterSpacing: -0.5,
+        strokeOn: false,
+        shadowOn: oStyle !== "fullWarm",
+        shadowBlur: 12,
+        shadowAlpha: 45,
+        glowOn: false,
+        strikeWidth: 4,
+      });
+    });
+
+    if (recordHits) {
+      const hx = (oStyle === "card" || oStyle === "banner") ? boxX : cx - cardW / 2;
+      const hy = (oStyle === "card" || oStyle === "banner") ? boxY : Math.max(40, contentTopY - 40);
+      const hh = (oStyle === "card" || oStyle === "banner") ? boxH : refBlockH + bodyH + 80;
+      hitBoxes.push({ id: `overlay:${ov.id}`, label: `말씀 카드${refStr ? " · " + refStr : ""}`, x: hx, y: hy, w: cardW, h: hh });
+      if (oStyle === "card" || oStyle === "banner") {
+        const handleX = hx + cardW;
+        const handleY = hy + hh;
+        hitBoxes.push({ id: `overlayResize:${ov.id}`, label: "크기 조절", x: handleX - 28, y: handleY - 28, w: 56, h: 56 });
+        if (selectedOverlayId === ov.id || hoveredBox?.id === `overlay:${ov.id}` || draggingBox?.id === `overlay:${ov.id}`) {
+          targetCtx.save();
+          targetCtx.fillStyle = "#0891b2";
+          targetCtx.strokeStyle = "#ffffff";
+          targetCtx.lineWidth = 3;
+          targetCtx.beginPath(); targetCtx.arc(handleX, handleY, 18, 0, Math.PI * 2); targetCtx.fill(); targetCtx.stroke();
+          targetCtx.fillStyle = "#ffffff"; targetCtx.font = '800 20px "Pretendard", sans-serif';
+          targetCtx.textAlign = "center"; targetCtx.textBaseline = "middle";
+          targetCtx.fillText("↘", handleX, handleY + 1);
+          targetCtx.restore();
+        }
+      }
+    }
+  } else if (ov.kind === "image") {
+    const dimPct = Math.max(0, Math.min(100, Number(ov.backdropDim) || 0));
+    if (dimPct > 0) {
+      targetCtx.fillStyle = hexToRgba(ov.backdropColor || "#0a0f1d", dimPct);
+      targetCtx.fillRect(0, 0, W, H);
+    }
+
+    const cx = Number(ov.x) || 540;
+    const cy = Number(ov.y) || 960;
+    const dw = Math.max(120, Math.min(1080, Number(ov.width) || 760));
+    const img = ensureMediaImageLoaded(ov.mediaFile);
+    const dh = img ? Math.round(dw * (img.naturalHeight / Math.max(1, img.naturalWidth))) : Math.round(dw * 0.62);
+    const dx = cx - dw / 2;
+    const dy = cy - dh / 2;
+    const radius = Math.max(0, Math.min(80, Number(ov.radius) || 0));
+    const imgOp = Math.max(0.1, Math.min(1.0, (Number(ov.opacity) ?? 100) / 100));
+
+    if (img) {
+      targetCtx.save();
+      if (ov.shadowOn) {
+        targetCtx.shadowColor = "rgba(0,0,0,0.48)";
+        targetCtx.shadowBlur = 32;
+        targetCtx.shadowOffsetY = 10;
+        targetCtx.fillStyle = "#000000";
+        roundRect(targetCtx, dx, dy, dw, dh, radius);
+        targetCtx.fill();
+        targetCtx.shadowColor = "transparent";
+      }
+      targetCtx.globalAlpha *= imgOp;
+      roundRect(targetCtx, dx, dy, dw, dh, radius);
+      targetCtx.clip();
+      targetCtx.drawImage(img, dx, dy, dw, dh);
+      targetCtx.restore();
+      if (ov.borderOn && Number(ov.borderWidth) > 0) {
+        targetCtx.save();
+        targetCtx.strokeStyle = ov.borderColor || "#f3c84b";
+        targetCtx.lineWidth = Number(ov.borderWidth);
+        roundRect(targetCtx, dx, dy, dw, dh, radius);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+    } else if (recordHits) {
+      targetCtx.save();
+      targetCtx.fillStyle = "rgba(16, 185, 129, 0.14)";
+      targetCtx.strokeStyle = "rgba(52, 211, 153, 0.85)";
+      targetCtx.setLineDash([10, 6]);
+      targetCtx.lineWidth = 4;
+      roundRect(targetCtx, dx, dy, dw, dh, Math.max(12, radius));
+      targetCtx.fill(); targetCtx.stroke(); targetCtx.setLineDash([]);
+      targetCtx.fillStyle = "#a7f3d0";
+      targetCtx.font = '700 30px "Pretendard", sans-serif';
+      targetCtx.textAlign = "center"; targetCtx.textBaseline = "middle";
+      targetCtx.fillText("삽입 이미지를 업로드하거나 선택하세요", cx, cy);
+      targetCtx.restore();
+    }
+
+    if (recordHits) {
+      hitBoxes.push({ id: `overlay:${ov.id}`, label: "삽입 이미지", x: dx, y: dy, w: dw, h: dh });
+      const handleX = dx + dw;
+      const handleY = dy + dh;
+      hitBoxes.push({ id: `overlayResize:${ov.id}`, label: "이미지 크기 조절", x: handleX - 28, y: handleY - 28, w: 56, h: 56 });
+      if (selectedOverlayId === ov.id || hoveredBox?.id === `overlay:${ov.id}` || draggingBox?.id === `overlay:${ov.id}`) {
+        targetCtx.save();
+        targetCtx.fillStyle = "#059669";
+        targetCtx.strokeStyle = "#ffffff";
+        targetCtx.lineWidth = 3;
+        targetCtx.beginPath(); targetCtx.arc(handleX, handleY, 18, 0, Math.PI * 2); targetCtx.fill(); targetCtx.stroke();
+        targetCtx.fillStyle = "#ffffff"; targetCtx.font = '800 20px "Pretendard", sans-serif';
+        targetCtx.textAlign = "center"; targetCtx.textBaseline = "middle";
+        targetCtx.fillText("↘", handleX, handleY + 1);
+        targetCtx.restore();
+      }
+    }
+  }
+  targetCtx.restore();
+}
+
+function exportTimedOverlayPngDataUrl(ov) {
+  const off = document.createElement("canvas");
+  off.width = 1080; off.height = 1920;
+  drawTimedOverlay(off.getContext("2d"), ov, 1.0, false);
+  return off.toDataURL("image/png");
+}
+
 function renderCanvas() {
   const W = 1080, H = 1920;
   if (showingOutroPreview) {
@@ -1138,8 +1882,16 @@ function renderCanvas() {
 
   drawStaticOverlay(ctx, true);
 
+  const activeOverlays = _getActiveOverlaysForCanvas();
+  const belowOverlays = activeOverlays.filter((x) => x.ov.layer === "below_sub");
+  const aboveOverlays = activeOverlays.filter((x) => x.ov.layer !== "below_sub");
+  const hideSubNow = activeOverlays.some((x) => !!x.ov.hideCaptions);
+
+  // Timed overlays placed BELOW speech subtitles
+  belowOverlays.forEach((x) => drawTimedOverlay(ctx, x.ov, x.alpha, true));
+
   // Full-width subtitle band preview (mode == "band")
-  if (state.capOn && state.subBgMode === "band") {
+  if (state.capOn && !hideSubNow && state.subBgMode === "band") {
     const bh = Number(state.subBandH) || 210;
     const cy = Number(state.capY) || 1455;
     ctx.save();
@@ -1149,7 +1901,7 @@ function renderCanvas() {
   }
 
   // Timed Speech Subtitle Preview (1:1 with FFmpeg ASS position)
-  if (state.capOn) {
+  if (state.capOn && !hideSubNow) {
     const capTxt = getPreviewCaptionText();
     if (capTxt) {
       const lines = wrapKoreanLines(capTxt, Number(state.capMaxChars) || 18);
@@ -1194,6 +1946,9 @@ function renderCanvas() {
       hitBoxes.push({ id: "caption", label: "음성 자막", x: W / 2 - maxW / 2 - 28, y: topY - 14, w: maxW + 56, h: totalH + 28 });
     }
   }
+
+  // Timed overlays placed ABOVE speech subtitles (full-screen scripture cards, images)
+  aboveOverlays.forEach((x) => drawTimedOverlay(ctx, x.ov, x.alpha, true));
 
   // Magnetic Center Snap Guides (horizontal + vertical + crosshair)
   drawCenterSnapGuides(ctx);
@@ -1344,15 +2099,37 @@ function onPointerDown(e) {
   if (e.cancelable) e.preventDefault();
   draggingBox = hit;
   selectedTargetId = hit.id;
-  document.getElementById("nudgeTargetLabel").textContent = TARGET_LABELS[hit.id] || hit.id;
+  if (hit.id.startsWith("overlay:")) {
+    const ovId = hit.id.slice(8);
+    const ov = timedOverlays.find((o) => o.id === ovId);
+    if (!ov) return;
+    selectedOverlayId = ovId;
+    dragStartVal = { x: Number(ov.x) || 540, y: Number(ov.y) || 960, ovId };
+    document.getElementById("nudgeTargetLabel").textContent = ov.kind === "image" ? "삽입 이미지" : "말씀 카드";
+    renderOverlayList();
+    renderOverlayEditor();
+  } else if (hit.id.startsWith("overlayResize:")) {
+    const ovId = hit.id.slice(14);
+    const ov = timedOverlays.find((o) => o.id === ovId);
+    if (!ov) return;
+    selectedOverlayId = ovId;
+    dragStartVal = {
+      width: Number(ov.kind === "image" ? ov.width : ov.cardWidth) || 760,
+      cx: Number(ov.x) || 540,
+      ovId,
+    };
+    document.getElementById("nudgeTargetLabel").textContent = "크기 조절";
+  } else {
+    document.getElementById("nudgeTargetLabel").textContent = TARGET_LABELS[hit.id] || hit.id;
+    if (hit.id === "logo") dragStartVal = { x: Number(state.logoX), y: Number(state.logoY) };
+    else if (hit.id === "badge") dragStartVal = { x: Math.round(hit.x + 6), y: Number(state.badgeY), w: hit.w - 12 };
+    else if (hit.id === "title") dragStartVal = { x: 0, y: Number(state.titleY), h: hit.h };
+    else if (hit.id === "caption") dragStartVal = { x: 0, y: Number(state.capY) };
+    else if (hit.id === "footer") dragStartVal = { x: 0, y: Number(state.footerY) };
+    else if (hit.id === "outroLogo") dragStartVal = { x: Number(state.outroLogoX), y: Number(state.outroLogoY) };
+    else if (hit.id === "outroText") dragStartVal = { x: Number(state.outroTextX), y: Number(state.outroTextY) };
+  }
   dragStartMouse = pt;
-  if (hit.id === "logo") dragStartVal = { x: Number(state.logoX), y: Number(state.logoY) };
-  else if (hit.id === "badge") dragStartVal = { x: Math.round(hit.x + 6), y: Number(state.badgeY), w: hit.w - 12 };
-  else if (hit.id === "title") dragStartVal = { x: 0, y: Number(state.titleY), h: hit.h };
-  else if (hit.id === "caption") dragStartVal = { x: 0, y: Number(state.capY) };
-  else if (hit.id === "footer") dragStartVal = { x: 0, y: Number(state.footerY) };
-  else if (hit.id === "outroLogo") dragStartVal = { x: Number(state.outroLogoX), y: Number(state.outroLogoY) };
-  else if (hit.id === "outroText") dragStartVal = { x: Number(state.outroTextX), y: Number(state.outroTextY) };
   canvas.classList.add("dragging");
   document.getElementById("dragStatusText").textContent = `이동 중: ${hit.label}`;
 }
@@ -1365,7 +2142,42 @@ function onPointerMove(e) {
     const dy = pt.y - dragStartMouse.y;
     snapGuides = { vx: false, hy: false, targetX: 540, targetY: 960, yLabel: "상하 중앙" };
 
-    if (draggingBox.id === "logo") {
+    if (draggingBox.id.startsWith("overlayResize:")) {
+      const ov = timedOverlays.find((o) => o.id === dragStartVal.ovId);
+      if (ov) {
+        const nextW = Math.round(dragStartVal.width + dx * 2);
+        if (ov.kind === "image") {
+          ov.width = Math.max(120, Math.min(1080, nextW));
+        } else {
+          ov.cardWidth = Math.max(480, Math.min(1040, nextW));
+        }
+        renderOverlayEditor();
+      }
+      renderCanvas();
+      draggingBox = hitBoxes.find((b) => b.id === draggingBox.id) || draggingBox;
+      return;
+    } else if (draggingBox.id.startsWith("overlay:")) {
+      const ov = timedOverlays.find((o) => o.id === dragStartVal.ovId);
+      if (ov) {
+        const minX = ov.kind === "image" ? 0 : 60;
+        const maxX = ov.kind === "image" ? 1080 : 1020;
+        const minY = ov.kind === "image" ? 0 : 120;
+        const maxY = ov.kind === "image" ? 1920 : 1800;
+        let nx = Math.round(Math.max(minX, Math.min(maxX, dragStartVal.x + dx)));
+        let ny = Math.round(Math.max(minY, Math.min(maxY, dragStartVal.y + dy)));
+        if (state.snapGuideOn && Math.abs(nx - 540) < 18) { nx = 540; snapGuides.vx = true; }
+        if (state.snapGuideOn) {
+          const sy = _snapYCenter(ny, true);
+          if (sy.snapped) { ny = Math.round(sy.y); snapGuides.hy = true; snapGuides.targetY = sy.y; snapGuides.yLabel = sy.label; }
+        }
+        ov.x = nx;
+        ov.y = ny;
+        renderOverlayEditor();
+      }
+      renderCanvas();
+      draggingBox = hitBoxes.find((b) => b.id === draggingBox.id) || draggingBox;
+      return;
+    } else if (draggingBox.id === "logo") {
       let nx = Math.round(Math.max(0, Math.min(1000, dragStartVal.x + dx)));
       let ny = Math.round(Math.max(0, Math.min(1820, dragStartVal.y + dy)));
       const lh = Number(state.logoSize) || 72;
@@ -1535,6 +2347,7 @@ function syncInputsFromState() {
     oBtn.textContent = showingOutroPreview ? "본문 화면 보기" : "아웃트로 미리보기 · 드래그 편집";
   }
   updateBgmMetaBox();
+  renderTimelineMarkers();
 }
 
 function bindControls() {
@@ -1569,7 +2382,13 @@ function bindControls() {
     });
   });
 
-  // 5 Sidebar Tabs
+  // Top-level Studio Mode Switcher (sermon | worship | event)
+  document.querySelectorAll(".studio-mode-btn").forEach((btn) => {
+    btn.onclick = () => switchStudioMode(btn.dataset.studioMode, true);
+  });
+  document.getElementById("skipAiAnalyze")?.addEventListener("change", () => saveDraftState());
+
+  // 6 Sidebar Tabs
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.onclick = () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -1586,22 +2405,6 @@ function bindControls() {
       document.querySelectorAll(".modal-tab-pane").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
       document.getElementById(btn.dataset.mtab).classList.add("active");
-    };
-  });
-
-  // Built-in Style Presets (NEVER overwrite sermon content!)
-  document.querySelectorAll(".p-btn[data-preset]").forEach((btn) => {
-    btn.onclick = () => {
-      const preset = STYLE_PRESETS[btn.dataset.preset];
-      if (!preset) return;
-      Object.keys(preset).forEach((k) => { if (!CONTENT_KEYS.includes(k)) state[k] = preset[k]; });
-      showingOutroPreview = false;
-      syncInputsFromState();
-      applyVideoStyle();
-      loadFontsAndRender();
-      saveDraftState();
-      commitHistory();
-      showToast(`"${btn.textContent}" 스타일 적용 (문구·자막 유지)`);
     };
   });
 
@@ -1667,11 +2470,23 @@ function bindControls() {
     renderCanvas(); saveDraftState(); commitHistory();
   });
 
-  // Nudge Pad (supports main elements + outro elements!)
+  // Nudge Pad (supports main elements + outro elements + timed overlays!)
   document.querySelectorAll(".nudge-btn").forEach((btn) => {
     btn.onclick = () => {
       const [dx, dy] = btn.dataset.nudge.split(",").map(Number);
-      if (selectedTargetId === "title") state.titleY = Math.max(30, Math.min(1650, state.titleY + dy * nudgeStep));
+      if (selectedTargetId && selectedTargetId.startsWith("overlay:")) {
+        const ovId = selectedTargetId.slice(8);
+        const ov = timedOverlays.find((o) => o.id === ovId);
+        if (ov) {
+          const minX = ov.kind === "image" ? 0 : 60;
+          const maxX = ov.kind === "image" ? 1080 : 1020;
+          const minY = ov.kind === "image" ? 0 : 120;
+          const maxY = ov.kind === "image" ? 1920 : 1800;
+          ov.x = Math.max(minX, Math.min(maxX, (Number(ov.x) || 540) + dx * nudgeStep));
+          ov.y = Math.max(minY, Math.min(maxY, (Number(ov.y) || 960) + dy * nudgeStep));
+          renderOverlayEditor();
+        }
+      } else if (selectedTargetId === "title") state.titleY = Math.max(30, Math.min(1650, state.titleY + dy * nudgeStep));
       else if (selectedTargetId === "badge") { state.badgeX += dx * nudgeStep; state.badgeY += dy * nudgeStep; }
       else if (selectedTargetId === "caption") state.capY += dy * nudgeStep;
       else if (selectedTargetId === "footer") state.footerY += dy * nudgeStep;
@@ -1846,7 +2661,7 @@ function resetDesign() {
   if (!confirm("모든 디자인·BGM 설정을 기본값으로 되돌릴까요?")) return;
   const keepContent = {};
   CONTENT_KEYS.forEach((k) => keepContent[k] = state[k]);
-  state = { ...DEFAULT_STATE, ...keepContent };
+  state = { ..._buildModeDefaultState(studioMode), ...keepContent };
   showingOutroPreview = false;
   syncInputsFromState(); applyVideoStyle(); loadLogoImageFromState(); loadFontsAndRender();
   saveDraftState(); commitHistory(); showToast("기본 디자인으로 초기화되었습니다.");
@@ -2105,7 +2920,7 @@ async function loadBgmList() {
       sel.appendChild(opt);
     });
     if (prev && bgmTracks.some((x) => x.filename === prev)) sel.value = prev;
-    else if (!prev && bgmTracks.length > 0 && !localStorage.getItem(STORAGE_DRAFT_KEY)) {
+    else if (!prev && bgmTracks.length > 0 && STUDIO_MODES[studioMode]?.defaultBgmOnFirstLoad && !localStorage.getItem(STUDIO_MODES[studioMode].storageKey)) {
       state.bgmFile = bgmTracks[0].filename;
       sel.value = state.bgmFile;
     }
@@ -2239,21 +3054,27 @@ async function loadRecentJobs() {
   try {
     const res = await fetch("/api/jobs").then((r) => r.json());
     if (!res.jobs.length) {
-      el.innerHTML = '<div class="val-hint">아직 분석한 설교가 없습니다.</div>';
+      el.innerHTML = '<div class="val-hint">아직 불러온 작업이 없습니다.</div>';
       return;
     }
     el.innerHTML = "";
+    const modeLabelMap = { sermon: "설교", worship: "찬양", event: "행사" };
     res.jobs.forEach((j) => {
+      const mKey = modeLabelMap[j.studio_mode] ? j.studio_mode : "sermon";
       const row = document.createElement("div");
       row.className = "job-item";
+      const reTitle = j.skip_ai ? "이 영상에 AI 음성분석 및 5구간 추천 실행" : "기존 녹취록으로 새 5구간 재추천";
+      const reLabel = j.skip_ai ? "AI분석" : "AI재추천";
       row.innerHTML = `
         <div class="job-item-info">
-          <div class="job-item-title">${escapeHtml(j.video_title)}</div>
+          <div class="job-item-title">
+            <span class="job-mode-tag ${mKey}">${modeLabelMap[mKey]}</span>${j.skip_ai ? '<span class="job-mode-tag direct">직접편집</span>' : ""}${escapeHtml(j.video_title)}
+          </div>
           <div class="job-item-meta">${escapeHtml(j.church_name)} ${escapeHtml(j.pastor_name)} · ${escapeHtml(j.clip_count)}구간 · ${escapeHtml(j.size_mb)}MB</div>
         </div>
         <div style="display:flex; gap:4px; flex-shrink:0;">
           <button class="btn btn-xs" type="button">열기</button>
-          <button class="btn btn-xs" type="button" title="기존 녹취록으로 새 5구간 재추천">AI재추천</button>
+          <button class="btn btn-xs" type="button" title="${reTitle}">${reLabel}</button>
           <button class="btn btn-xs btn-danger" type="button" title="작업·원본영상 삭제">삭제</button>
         </div>`;
       const [openBtn, reBtn, delBtn] = row.querySelectorAll("button");
@@ -2271,11 +3092,12 @@ async function startAnalyze() {
   const btn = document.getElementById("analyzeBtn");
   const box = document.getElementById("analyzeProg");
   const taskId = makeTaskId("an");
+  const skipAi = !!document.getElementById("skipAiAnalyze")?.checked;
   btn.disabled = true; box.style.display = "block";
   document.getElementById("anStage").textContent = "요청 중...";
   document.getElementById("anPct").textContent = "1%";
   document.getElementById("anFill").style.width = "2%";
-  document.getElementById("anMsg").textContent = "작업을 시작합니다.";
+  document.getElementById("anMsg").textContent = skipAi ? "빠른 편집 준비 중..." : "작업을 시작합니다.";
 
   try {
     let res;
@@ -2288,6 +3110,8 @@ async function startAnalyze() {
       fd.append("pastor_name", document.getElementById("pastorName").value.trim());
       fd.append("min_sec", document.getElementById("minSec").value);
       fd.append("max_sec", document.getElementById("maxSec").value);
+      fd.append("studio_mode", studioMode);
+      fd.append("skip_ai", skipAi ? "true" : "false");
       fd.append("task_id", taskId);
       res = await fetch("/api/upload-video", { method: "POST", body: fd });
     } else {
@@ -2303,16 +3127,18 @@ async function startAnalyze() {
           min_sec: Number(document.getElementById("minSec").value),
           max_sec: Number(document.getElementById("maxSec").value),
           reuse_existing: true,
+          studio_mode: studioMode,
+          skip_ai: skipAi,
           task_id: taskId,
         }),
       });
     }
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || "분석 요청 실패");
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || "작업 요청 실패");
     pollProgress(
       taskId,
       { stage: "anStage", pct: "anPct", fill: "anFill", msg: "anMsg", eta: "anEta" },
-      (data) => { btn.disabled = false; loadJobIntoEditor(data); loadRecentJobs(); showToast("분석 완료!"); },
-      (err) => { btn.disabled = false; document.getElementById("anMsg").textContent = "오류: " + err; showToast("분석 실패: " + err, true); },
+      (data) => { btn.disabled = false; loadJobIntoEditor(data); loadRecentJobs(); showToast(skipAi ? "영상 불러오기 완료!" : "분석 완료!"); },
+      (err) => { btn.disabled = false; document.getElementById("anMsg").textContent = "오류: " + err; showToast("작업 실패: " + err, true); },
     );
   } catch (err) {
     btn.disabled = false;
@@ -2324,7 +3150,7 @@ async function startAnalyze() {
 async function openJob(jobId) {
   const data = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`).then((r) => r.json());
   loadJobIntoEditor(data);
-  showToast("설교 작업을 불러왔습니다.");
+  showToast("작업을 불러왔습니다.");
 }
 
 async function reanalyzeJob(jobId) {
@@ -2337,6 +3163,7 @@ async function reanalyzeJob(jobId) {
     body: JSON.stringify({
       min_sec: Number(document.getElementById("minSec").value),
       max_sec: Number(document.getElementById("maxSec").value),
+      studio_mode: studioMode,
       task_id: taskId,
     }),
   });
@@ -2401,8 +3228,17 @@ function composeFooter() {
   const scr = document.getElementById("metaScripture").value.trim();
   const ttl = document.getElementById("metaSermonTitle").value.trim();
   const cp = document.getElementById("metaChurchPastor").value.trim();
-  const line1 = [date, ttl, scr ? `(${scr})` : ""].filter(Boolean).join(" ");
-  state.footerText = [line1, cp].filter(Boolean).join("\n");
+  if (studioMode === "worship") {
+    const line1 = [scr, ttl].filter(Boolean).join(" · ");
+    const line2 = [date, cp].filter(Boolean).join(" · ");
+    state.footerText = [line1, line2].filter(Boolean).join("\n");
+  } else if (studioMode === "event") {
+    const line1 = [date, ttl, scr ? `(${scr})` : ""].filter(Boolean).join(" ");
+    state.footerText = [line1, cp].filter(Boolean).join("\n");
+  } else {
+    const line1 = [date, ttl, scr ? `(${scr})` : ""].filter(Boolean).join(" ");
+    state.footerText = [line1, cp].filter(Boolean).join("\n");
+  }
   syncInputsFromState();
   renderCanvas();
   saveDraftState();
@@ -2532,7 +3368,7 @@ function addSubRow() {
 
 // ---------- Render MP4 ----------
 async function renderVideo() {
-  if (!currentJob) return showToast("먼저 1번 탭에서 설교 영상을 분석하거나 불러와 주세요.", true);
+  if (!currentJob) return showToast("먼저 1번 탭에서 영상을 불러와 주세요.", true);
   pausePreviewPlay();
   stopBgmAudition();
   const btn = document.getElementById("renderBtn");
@@ -2547,15 +3383,31 @@ async function renderVideo() {
   try {
     const overlayPng = exportOverlayPngDataUrl();
     const outroPng = state.outroEnabled ? exportOutroPngDataUrl() : null;
+    const cStart = Number(state.clipStart);
+    const cEnd = Number(state.clipEnd);
+    const timedOverlaysPayload = timedOverlays
+      .filter((ov) => Number(ov.end) > cStart && Number(ov.start) < cEnd && Number(ov.end) > Number(ov.start))
+      .slice(0, 20)
+      .map((ov) => ({
+        id: ov.id || "",
+        kind: ov.kind || "scripture",
+        start: Number(ov.start),
+        end: Number(ov.end),
+        png_data: exportTimedOverlayPngDataUrl(ov),
+        layer: ov.layer === "below_sub" ? "below_sub" : "above_sub",
+        fade_sec: Number(ov.fadeSec ?? 0.25),
+        hide_captions: !!ov.hideCaptions,
+      }));
     const res = await fetch("/api/render", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         job_id: currentJob.job_id,
-        start: Number(state.clipStart),
-        end: Number(state.clipEnd),
+        start: cStart,
+        end: cEnd,
         overlay_png: overlayPng,
         outro_png: outroPng,
+        timed_overlays: timedOverlaysPayload,
         badge: state.badgeText,
         title: state.mainTitle,
         footer: state.footerText,
@@ -2967,18 +3819,673 @@ async function installAppUpdate() {
   }
 }
 
+// ---------- Multi-Mode Studio Switcher ----------
+function renderPresetButtons() {
+  const grp = document.getElementById("presetBtnGroup");
+  if (!grp) return;
+  const m = STUDIO_MODES[studioMode] || STUDIO_MODES.sermon;
+  grp.innerHTML = "";
+  m.presetMeta.forEach((p) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "p-btn" + (p.cls ? " " + p.cls : "") + (state.activePreset === p.id ? " active" : "");
+    btn.dataset.preset = p.id;
+    btn.textContent = p.label;
+    btn.onclick = () => {
+      const preset = m.presets[p.id];
+      if (!preset) return;
+      Object.keys(preset).forEach((k) => { if (!CONTENT_KEYS.includes(k)) state[k] = preset[k]; });
+      showingOutroPreview = false;
+      syncInputsFromState();
+      applyVideoStyle();
+      updateBgmAudioSource();
+      loadFontsAndRender();
+      saveDraftState();
+      commitHistory();
+      showToast(`"${p.label}" 스타일 적용 (문구·자막 유지)`);
+    };
+    grp.appendChild(btn);
+  });
+}
+
+function applyModeLabels() {
+  const m = STUDIO_MODES[studioMode] || STUDIO_MODES.sermon;
+  const L = m.uiLabels;
+  const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  const setPh = (id, ph) => { const el = document.getElementById(id); if (el) el.placeholder = ph; };
+
+  document.querySelectorAll(".studio-mode-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.studioMode === studioMode);
+  });
+  setTxt("srcCardTitle", L.srcCardTitle);
+  setTxt("lblChurchName", L.lblChurchName);
+  setTxt("lblPastorName", L.lblPastorName);
+  setPh("pastorName", L.pastorPlaceholder);
+  setTxt("recentJobsTitle", L.recentJobsTitle);
+  setTxt("clipListTitle", L.clipListTitle);
+  setTxt("subTimelineTitle", L.subTimelineTitle);
+  setTxt("badgeCardTitle", L.badgeCardTitle);
+  setPh("badgeText", L.badgePlaceholder);
+  setTxt("metaCardTitle", L.metaCardTitle);
+  setTxt("lblMetaDate", L.lblMetaDate);
+  setTxt("lblMetaScripture", L.lblMetaScripture);
+  setPh("metaScripture", L.metaScripturePh);
+  setTxt("lblMetaSermonTitle", L.lblMetaSermonTitle);
+  setPh("metaSermonTitle", L.metaTitlePh);
+  setTxt("lblMetaChurchPastor", L.lblMetaChurchPastor);
+  setPh("metaChurchPastor", L.metaChurchPh);
+  setTxt("capStyleCardTitle", L.capStyleCardTitle);
+  setTxt("analyzeBtn", L.analyzeBtnText);
+}
+
+function switchStudioMode(mode, saveCurrent = true) {
+  if (!STUDIO_MODES[mode]) return;
+  if (saveCurrent && mode !== studioMode) {
+    saveDraftState();
+  }
+  studioMode = mode;
+  showingOutroPreview = false;
+  pausePreviewPlay();
+
+  const ws = loadModeWorkspace(mode);
+  state = ws.state;
+  currentSubs = ws.currentSubs;
+  timedOverlays = ws.timedOverlays;
+  selectedOverlayId = timedOverlays[0]?.id || null;
+  activeSubIdx = 0;
+
+  const skipChk = document.getElementById("skipAiAnalyze");
+  if (skipChk) skipChk.checked = !!ws.skipAi;
+  _applyMetaFields(ws.meta);
+
+  applyModeLabels();
+  renderPresetButtons();
+  syncInputsFromState();
+  applyVideoStyle();
+  updateBgmAudioSource();
+  renderSubEditor();
+  renderOverlayList();
+  renderOverlayEditor();
+  renderTimelineMarkers();
+  loadLogoImageFromState();
+  loadFontsAndRender();
+
+  // Reset undo history cleanly for the switched mode workspace
+  historyStack = [];
+  historyIndex = -1;
+  commitHistory();
+  saveDraftState();
+  showToast(`"${STUDIO_MODES[mode].label} 스튜디오" 모드로 전환했습니다.`);
+}
+
+// ---------- Bulk Lyrics / Caption Helper ----------
+function toggleBulkLyrics(forceOpen) {
+  const wrap = document.getElementById("bulkLyricsWrap");
+  if (!wrap) return;
+  const open = typeof forceOpen === "boolean" ? forceOpen : !wrap.classList.contains("open");
+  wrap.classList.toggle("open", open);
+}
+
+function applyBulkLyrics() {
+  const ta = document.getElementById("bulkLyricsInput");
+  if (!ta) return;
+  const lines = ta.value.split("\n").map((s) => s.trim()).filter(Boolean);
+  if (!lines.length) return showToast("붙여넣을 가사나 자막 줄을 입력해 주세요.", true);
+  const s = Number(state.clipStart) || 0;
+  const e = Math.max(s + 2, Number(state.clipEnd) || 60);
+  const step = (e - s) / lines.length;
+  currentSubs = lines.map((txt, idx) => ({
+    start: Number((s + idx * step).toFixed(2)),
+    end: Number((s + (idx + 1) * step).toFixed(2)),
+    text: txt,
+  }));
+  activeSubIdx = 0;
+  renderSubEditor();
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+  toggleBulkLyrics(false);
+  showToast(`${lines.length}줄을 현재 구간(${fmtTime(s)}~${fmtTime(e)})에 균등 배분했습니다.`);
+}
+
+function quickJumpToInsert() {
+  document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === "tab-insert"));
+  document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === "tab-insert"));
+  addScriptureOverlay();
+}
+
+// ---------- Media Insert Image Library ----------
+async function loadMediaList() {
+  try {
+    const res = await fetch("/api/media").then((r) => r.json());
+    mediaFiles = res.files || [];
+    const strip = document.getElementById("mediaQuickStrip");
+    if (!strip) return;
+    strip.innerHTML = "";
+    const selOv = timedOverlays.find((o) => o.id === selectedOverlayId);
+    if (!mediaFiles.length) {
+      strip.innerHTML = '<span class="val-hint">업로드된 삽입 이미지가 없습니다.</span>';
+      return;
+    }
+    mediaFiles.forEach((f) => {
+      const chip = document.createElement("div");
+      chip.className = "asset-chip" + (selOv && selOv.kind === "image" && selOv.mediaFile === f ? " active" : "");
+      chip.title = f;
+      const img = document.createElement("img");
+      img.src = `/api/media/${encodeURIComponent(f)}`;
+      chip.onclick = () => {
+        if (selOv && selOv.kind === "image") {
+          selOv.mediaFile = f;
+          ensureMediaImageLoaded(f);
+          renderOverlayList();
+          renderOverlayEditor();
+          loadMediaList();
+          renderCanvas();
+          saveDraftState();
+          commitHistory();
+        } else {
+          addImageOverlay(f);
+        }
+      };
+      const del = document.createElement("button");
+      del.className = "del-x";
+      del.textContent = "✕";
+      del.title = "이미지 삭제";
+      del.onclick = async (e) => {
+        e.stopPropagation();
+        if (!confirm(`"${f}" 이미지를 삭제할까요?`)) return;
+        await fetch(`/api/media/${encodeURIComponent(f)}`, { method: "DELETE" });
+        delete mediaImgCache[f];
+        timedOverlays.forEach((o) => { if (o.mediaFile === f) o.mediaFile = ""; });
+        await loadMediaList();
+        renderOverlayList();
+        renderCanvas();
+        saveDraftState();
+      };
+      chip.appendChild(img);
+      chip.appendChild(del);
+      strip.appendChild(chip);
+    });
+  } catch {}
+}
+
+async function uploadMediaFile(input) {
+  if (!input.files.length) return;
+  const fd = new FormData();
+  fd.append("file", input.files[0]);
+  const res = await fetch("/api/upload-media", { method: "POST", body: fd });
+  if (!res.ok) {
+    input.value = "";
+    return showToast("이미지 업로드 실패 (PNG/JPG/WEBP)", true);
+  }
+  const data = await res.json();
+  ensureMediaImageLoaded(data.filename);
+  const sel = timedOverlays.find((o) => o.id === selectedOverlayId);
+  if (sel && sel.kind === "image") {
+    sel.mediaFile = data.filename;
+    renderOverlayList();
+    renderOverlayEditor();
+    renderCanvas();
+    saveDraftState();
+    commitHistory();
+  } else {
+    addImageOverlay(data.filename);
+  }
+  await loadMediaList();
+  showToast("삽입 이미지가 업로드되었습니다!");
+  input.value = "";
+}
+
+// ---------- Timed Overlays CRUD, Editor & Timeline Markers ----------
+function _getDefaultOverlayRange(defaultLen = 5.0) {
+  const cStart = Number(state.clipStart) || 0;
+  const cEnd = Math.max(cStart + 2, Number(state.clipEnd) || 60);
+  const playhead = videoEl.src ? Number(videoEl.currentTime) : cStart;
+  const s = Math.max(cStart, Math.min(cEnd - 1, Number.isFinite(playhead) ? playhead : cStart));
+  const e = Math.min(cEnd, Number((s + defaultLen).toFixed(1)));
+  return { start: Number(s.toFixed(1)), end: Number(Math.max(s + 1.0, e).toFixed(1)) };
+}
+
+function addScriptureOverlay() {
+  const { start, end } = _getDefaultOverlayRange(5.0);
+  const ov = {
+    id: `ov_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    kind: "scripture",
+    start,
+    end,
+    layer: "above_sub",
+    fadeSec: 0.25,
+    hideCaptions: true,
+    style: "full",
+    refText: "로마서 8장 28절",
+    bodyText: "우리가 알거니와\n{c}하나님을 사랑하는 자{/c} 곧 그의 뜻대로\n부르심을 입은 자들에게는",
+    font: "Noto Serif KR",
+    fontSize: 54,
+    lineHeight: 1.45,
+    align: "center",
+    bgColor: "#101828",
+    bgOpacity: 95,
+    textColor: "#f8fafc",
+    accentColor: "#f3c84b",
+    x: 540,
+    y: 960,
+    cardWidth: 920,
+  };
+  timedOverlays.push(ov);
+  selectedOverlayId = ov.id;
+  selectedTargetId = `overlay:${ov.id}`;
+  showingOutroPreview = false;
+  document.getElementById("nudgeTargetLabel").textContent = "말씀 카드";
+  renderOverlayList();
+  renderOverlayEditor();
+  renderTimelineMarkers();
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+  showToast("말씀 카드가 추가되었습니다. 내용·시간·스타일을 조절하세요!");
+}
+
+function addImageOverlay(mediaFile = "") {
+  const { start, end } = _getDefaultOverlayRange(4.0);
+  const chosenFile = mediaFile || mediaFiles[0] || "";
+  if (chosenFile) ensureMediaImageLoaded(chosenFile);
+  const ov = {
+    id: `ov_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    kind: "image",
+    start,
+    end,
+    layer: "above_sub",
+    fadeSec: 0.25,
+    hideCaptions: false,
+    mediaFile: chosenFile,
+    x: 540,
+    y: 960,
+    width: 760,
+    opacity: 100,
+    radius: 18,
+    shadowOn: true,
+    borderOn: false,
+    borderColor: "#f3c84b",
+    borderWidth: 4,
+    backdropDim: 0,
+    backdropColor: "#0a0f1d",
+  };
+  timedOverlays.push(ov);
+  selectedOverlayId = ov.id;
+  selectedTargetId = `overlay:${ov.id}`;
+  showingOutroPreview = false;
+  document.getElementById("nudgeTargetLabel").textContent = "삽입 이미지";
+  renderOverlayList();
+  renderOverlayEditor();
+  renderTimelineMarkers();
+  loadMediaList();
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+  showToast(chosenFile ? "이미지 삽입 항목이 추가되었습니다!" : "이미지를 추가했습니다. 내 PC 이미지를 업로드해 주세요.");
+}
+
+function selectOverlay(id) {
+  selectedOverlayId = id;
+  const ov = timedOverlays.find((o) => o.id === id);
+  if (ov) {
+    selectedTargetId = `overlay:${ov.id}`;
+    document.getElementById("nudgeTargetLabel").textContent = ov.kind === "image" ? "삽입 이미지" : "말씀 카드";
+    if (videoEl.src && !pinOverlayPreview) seekToSec(ov.start);
+  }
+  renderOverlayList();
+  renderOverlayEditor();
+  loadMediaList();
+  renderCanvas();
+}
+
+function duplicateSelectedOverlay() {
+  const ov = timedOverlays.find((o) => o.id === selectedOverlayId);
+  if (!ov) return;
+  const copy = JSON.parse(JSON.stringify(ov));
+  copy.id = `ov_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+  const dur = Math.max(1, Number(ov.end) - Number(ov.start));
+  copy.start = Number((Number(ov.end) + 0.5).toFixed(1));
+  copy.end = Number((copy.start + dur).toFixed(1));
+  timedOverlays.push(copy);
+  selectedOverlayId = copy.id;
+  renderOverlayList();
+  renderOverlayEditor();
+  renderTimelineMarkers();
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+  showToast("삽입 항목을 복제했습니다.");
+}
+
+function deleteSelectedOverlay() {
+  if (!selectedOverlayId) return;
+  timedOverlays = timedOverlays.filter((o) => o.id !== selectedOverlayId);
+  selectedOverlayId = timedOverlays[0]?.id || null;
+  renderOverlayList();
+  renderOverlayEditor();
+  renderTimelineMarkers();
+  loadMediaList();
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+  showToast("삽입 항목을 삭제했습니다.");
+}
+
+function centerSelectedOverlay() {
+  const ov = timedOverlays.find((o) => o.id === selectedOverlayId);
+  if (!ov) return;
+  ov.x = 540;
+  if (state.layout === "split" && ov.style === "videoCover") {
+    const { topH, winH } = getSplitMetrics();
+    ov.y = Math.round(topH + winH / 2);
+  } else {
+    ov.y = 960;
+  }
+  renderOverlayEditor();
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+  showToast("정중앙(540, " + ov.y + ")에 맞췄습니다.");
+}
+
+function applyImageFit(mode) {
+  const ov = timedOverlays.find((o) => o.id === selectedOverlayId);
+  if (!ov || ov.kind !== "image") return;
+  const img = ensureMediaImageLoaded(ov.mediaFile);
+  if (mode === "natural") {
+    ov.width = img ? Math.max(120, Math.min(1080, img.naturalWidth)) : 760;
+  } else if (mode === "fillWidth") {
+    ov.width = 1080;
+    ov.x = 540;
+  } else if (mode === "coverVideo") {
+    const { topH, winH } = state.layout === "split" ? getSplitMetrics() : { topH: 360, winH: 1200 };
+    ov.x = 540;
+    ov.y = Math.round(topH + winH / 2);
+    ov.width = 1080;
+  }
+  renderOverlayEditor();
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+}
+
+function nudgeOverlayTime(field, delta) {
+  const ov = timedOverlays.find((o) => o.id === selectedOverlayId);
+  if (!ov) return;
+  ov[field] = Math.max(0, Number((Number(ov[field] || 0) + delta).toFixed(1)));
+  if (field === "start" && ov.end <= ov.start) ov.end = Number((ov.start + 0.5).toFixed(1));
+  if (field === "end" && ov.end <= ov.start) ov.end = Number((ov.start + 0.5).toFixed(1));
+  renderOverlayEditor();
+  renderOverlayList();
+  renderTimelineMarkers();
+  renderCanvas();
+  saveDraftState();
+  scheduleHistory(250);
+}
+
+function setOverlayTimeToPlayhead(field) {
+  const ov = timedOverlays.find((o) => o.id === selectedOverlayId);
+  if (!ov) return;
+  const t = videoEl.src ? Number(videoEl.currentTime.toFixed(1)) : Number(state.clipStart || 0);
+  ov[field] = Math.max(0, t);
+  if (ov.end <= ov.start) ov.end = Number((ov.start + 1.0).toFixed(1));
+  renderOverlayEditor();
+  renderOverlayList();
+  renderTimelineMarkers();
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+}
+
+function wrapOverlayBody(openTag, closeTag) {
+  const ov = timedOverlays.find((o) => o.id === selectedOverlayId);
+  const ta = document.getElementById("ovBodyText");
+  if (!ov || !ta) return;
+  const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
+  if (s === e) {
+    ta.value = v.slice(0, s) + openTag + "강조" + closeTag + v.slice(e);
+    ta.focus(); ta.setSelectionRange(s + openTag.length, s + openTag.length + 2);
+  } else {
+    ta.value = v.slice(0, s) + openTag + v.slice(s, e) + closeTag + v.slice(e);
+    ta.focus(); ta.setSelectionRange(s, e + openTag.length + closeTag.length);
+  }
+  ov.bodyText = ta.value;
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+}
+
+function updateInsertCountBadge() {
+  const badge = document.getElementById("insertCountBadge");
+  if (badge) badge.textContent = timedOverlays.length > 0 ? String(timedOverlays.length) : "";
+}
+
+function renderOverlayList() {
+  updateInsertCountBadge();
+  const list = document.getElementById("overlayList");
+  if (!list) return;
+  if (!timedOverlays.length) {
+    list.innerHTML = '<div class="val-hint">아직 추가된 중간 삽입 항목이 없습니다. 위 버튼으로 추가하세요.</div>';
+    return;
+  }
+  list.innerHTML = "";
+  const sorted = [...timedOverlays].sort((a, b) => Number(a.start) - Number(b.start));
+  sorted.forEach((ov) => {
+    const item = document.createElement("div");
+    item.className = "overlay-item" + (ov.id === selectedOverlayId ? " active" : "");
+    const isImg = ov.kind === "image";
+    const titleTxt = isImg
+      ? (ov.mediaFile || "이미지 미선택")
+      : (ov.refText || (ov.bodyText || "말씀 카드").replace(/\{[^}]+\}/g, "").split("\n")[0] || "말씀 카드");
+    item.innerHTML = `
+      <div class="overlay-item-info">
+        <div class="overlay-item-title">
+          <span class="overlay-kind-badge ${isImg ? "image" : "scripture"}">${isImg ? "이미지" : "말씀"}</span>
+          ${escapeHtml(titleTxt)}
+        </div>
+        <div class="overlay-item-meta">${fmtTime(ov.start)} ~ ${fmtTime(ov.end)} (${Math.max(0.1, ov.end - ov.start).toFixed(1)}s) · ${ov.layer === "below_sub" ? "자막 아래" : "자막 위"}${ov.hideCaptions ? " · 자막 숨김" : ""}</div>
+      </div>
+      <button class="btn btn-xs btn-danger" type="button" title="삭제">✕</button>`;
+    item.onclick = () => selectOverlay(ov.id);
+    item.querySelector("button").onclick = (e) => {
+      e.stopPropagation();
+      selectedOverlayId = ov.id;
+      deleteSelectedOverlay();
+    };
+    list.appendChild(item);
+  });
+}
+
+function renderOverlayEditor() {
+  const card = document.getElementById("overlayEditorCard");
+  if (!card) return;
+  const ov = timedOverlays.find((o) => o.id === selectedOverlayId);
+  if (!ov) {
+    card.style.display = "none";
+    return;
+  }
+  card.style.display = "flex";
+  const isImg = ov.kind === "image";
+  document.getElementById("ovEditorTitle").textContent = isImg ? "🖼 이미지 삽입 설정" : "📖 말씀 카드 설정";
+  document.getElementById("ovScriptureFields").style.display = isImg ? "none" : "flex";
+  document.getElementById("ovImageFields").style.display = isImg ? "flex" : "none";
+
+  const setV = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
+  const setC = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
+  const setH = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+
+  setV("ovStart", ov.start); setH("ovStartFmt", fmtTime(ov.start));
+  setV("ovEnd", ov.end); setH("ovEndFmt", fmtTime(ov.end));
+  setV("ovLayer", ov.layer || "above_sub");
+  setV("ovFadeSec", ov.fadeSec ?? 0.25); setH("ovFadeSecVal", `${Number(ov.fadeSec ?? 0.25).toFixed(2)}s`);
+  setC("ovHideCaptions", ov.hideCaptions);
+
+  if (!isImg) {
+    setV("ovScriptureStyle", ov.style || "full");
+    setV("ovRefText", ov.refText || "");
+    setV("ovBodyText", ov.bodyText || "");
+    setV("ovFont", ov.font || "Noto Serif KR");
+    setV("ovFontSize", ov.fontSize || 54); setH("ovFontSizeVal", ov.fontSize || 54);
+    setV("ovLineHeight", ov.lineHeight || 1.45); setH("ovLineHeightVal", ov.lineHeight || 1.45);
+    setV("ovAlign", ov.align || "center");
+    setV("ovBgColor", ov.bgColor || "#101828");
+    setV("ovBgOpacity", ov.bgOpacity ?? 95); setH("ovBgOpacityVal", `${ov.bgOpacity ?? 95}%`);
+    setV("ovTextColor", ov.textColor || "#f8fafc");
+    setV("ovAccentColor", ov.accentColor || "#f3c84b");
+    setV("ovX", ov.x ?? 540); setH("ovXVal", ov.x ?? 540);
+    setV("ovY", ov.y ?? 960); setH("ovYVal", ov.y ?? 960);
+    setV("ovCardWidth", ov.cardWidth ?? 920); setH("ovCardWidthVal", ov.cardWidth ?? 920);
+  } else {
+    setV("ovImgWidth", ov.width ?? 760); setH("ovImgWidthVal", ov.width ?? 760);
+    setV("ovImgOpacity", ov.opacity ?? 100); setH("ovImgOpacityVal", `${ov.opacity ?? 100}%`);
+    setV("ovImgRadius", ov.radius ?? 18); setH("ovImgRadiusVal", ov.radius ?? 18);
+    setV("ovImgX", ov.x ?? 540); setH("ovImgXVal", ov.x ?? 540);
+    setV("ovImgY", ov.y ?? 960); setH("ovImgYVal", ov.y ?? 960);
+    setC("ovImgShadowOn", ov.shadowOn !== false);
+    setC("ovImgBorderOn", !!ov.borderOn);
+    setV("ovImgBorderColor", ov.borderColor || "#f3c84b");
+    setV("ovImgBorderWidth", ov.borderWidth ?? 4); setH("ovImgBorderWidthVal", ov.borderWidth ?? 4);
+    setV("ovImgBackdropDim", ov.backdropDim ?? 0); setH("ovImgBackdropDimVal", `${ov.backdropDim ?? 0}%`);
+    setV("ovImgBackdropColor", ov.backdropColor || "#0a0f1d");
+  }
+}
+
+function renderTimelineMarkers() {
+  const bar = document.getElementById("timelineMarkers");
+  if (!bar) return;
+  bar.innerHTML = "";
+  const s = Number(state.clipStart) || 0;
+  const e = Math.max(s + 1, Number(state.clipEnd) || 60);
+  const span = e - s;
+  timedOverlays.forEach((ov) => {
+    const os = Math.max(s, Number(ov.start));
+    const oe = Math.min(e, Number(ov.end));
+    if (oe <= os) return;
+    const el = document.createElement("div");
+    el.className = `timeline-marker ${ov.kind === "image" ? "image" : "scripture"}`;
+    el.style.left = `${((os - s) / span) * 100}%`;
+    el.style.width = `${Math.max(1.5, ((oe - os) / span) * 100)}%`;
+    el.title = `${ov.kind === "image" ? "이미지" : "말씀"} (${fmtTime(ov.start)}~${fmtTime(ov.end)})`;
+    el.onclick = () => { selectOverlay(ov.id); seekToSec(ov.start); };
+    bar.appendChild(el);
+  });
+}
+
+function bindOverlayEditorControls() {
+  const pin = document.getElementById("pinOverlayPreview");
+  if (pin) {
+    pin.checked = pinOverlayPreview;
+    pin.addEventListener("change", () => {
+      pinOverlayPreview = pin.checked;
+      renderCanvas();
+    });
+  }
+
+  const bindField = (id, key, isNum = false, isChk = false, extraCb = null) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener(isChk || el.tagName === "SELECT" ? "change" : "input", () => {
+      const ov = timedOverlays.find((o) => o.id === selectedOverlayId);
+      if (!ov) return;
+      ov[key] = isChk ? el.checked : (isNum ? Number(el.value) : el.value);
+      if (extraCb) extraCb(ov, el.value);
+      renderOverlayEditor();
+      renderOverlayList();
+      renderTimelineMarkers();
+      renderCanvas();
+      saveDraftState();
+      if (isChk || el.tagName === "SELECT") commitHistory();
+      else scheduleHistory(300);
+    });
+  };
+
+  bindField("ovStart", "start", true);
+  bindField("ovEnd", "end", true);
+  bindField("ovLayer", "layer");
+  bindField("ovFadeSec", "fadeSec", true);
+  bindField("ovHideCaptions", "hideCaptions", false, true);
+
+  bindField("ovScriptureStyle", "style", false, false, (ov, v) => {
+    if (v === "fullWarm") {
+      ov.bgColor = "#f5efe2"; ov.textColor = "#1e293b"; ov.accentColor = "#8b5e3c"; ov.bgOpacity = 98;
+    } else if (v === "full") {
+      ov.bgColor = "#101828"; ov.textColor = "#f8fafc"; ov.accentColor = "#f3c84b"; ov.bgOpacity = 95;
+    } else if (v === "banner") {
+      ov.bgOpacity = 86;
+    }
+  });
+  bindField("ovRefText", "refText");
+  bindField("ovBodyText", "bodyText");
+  bindField("ovFont", "font", false, false, () => loadFontsAndRender());
+  bindField("ovFontSize", "fontSize", true);
+  bindField("ovLineHeight", "lineHeight", true);
+  bindField("ovAlign", "align");
+  bindField("ovBgColor", "bgColor");
+  bindField("ovBgOpacity", "bgOpacity", true);
+  bindField("ovTextColor", "textColor");
+  bindField("ovAccentColor", "accentColor");
+  bindField("ovX", "x", true);
+  bindField("ovY", "y", true);
+  bindField("ovCardWidth", "cardWidth", true);
+
+  bindField("ovImgWidth", "width", true);
+  bindField("ovImgOpacity", "opacity", true);
+  bindField("ovImgRadius", "radius", true);
+  bindField("ovImgX", "x", true);
+  bindField("ovImgY", "y", true);
+  bindField("ovImgShadowOn", "shadowOn", false, true);
+  bindField("ovImgBorderOn", "borderOn", false, true);
+  bindField("ovImgBorderColor", "borderColor");
+  bindField("ovImgBorderWidth", "borderWidth", true);
+  bindField("ovImgBackdropDim", "backdropDim", true);
+  bindField("ovImgBackdropColor", "backdropColor");
+
+  document.querySelectorAll(".it-btn[data-ov-wrap]").forEach((btn) => {
+    btn.onclick = () => {
+      const [o, c] = btn.dataset.ovWrap.split("|");
+      wrapOverlayBody(o, c);
+    };
+  });
+  document.getElementById("stripOvTagsBtn")?.addEventListener("click", () => {
+    const ov = timedOverlays.find((o) => o.id === selectedOverlayId);
+    const ta = document.getElementById("ovBodyText");
+    if (!ov || !ta) return;
+    ta.value = ta.value.replace(/\{(\/?(c|big|sm|hl|box|ds|s)?|#[0-9a-fA-F]{3,6})\}/g, "");
+    ov.bodyText = ta.value;
+    renderCanvas(); saveDraftState(); commitHistory();
+  });
+}
+
 // ---------- Init ----------
 async function init() {
   bindControls();
+  bindOverlayEditorControls();
+
+  // Hydrate active studio mode workspace (sermon | worship | event)
+  const ws = loadModeWorkspace(studioMode);
+  state = ws.state;
+  currentSubs = ws.currentSubs;
+  timedOverlays = ws.timedOverlays;
+  selectedOverlayId = timedOverlays[0]?.id || null;
+  _applyMetaFields(ws.meta);
+  const skipChk = document.getElementById("skipAiAnalyze");
+  if (skipChk) skipChk.checked = !!ws.skipAi;
+
+  applyModeLabels();
+  renderPresetButtons();
   refreshMyPresetsDropdown();
   syncInputsFromState();
   applyVideoStyle();
   renderSubEditor();
+  renderOverlayList();
+  renderOverlayEditor();
+  renderTimelineMarkers();
   loadLogoImageFromState();
   loadFontsAndRender();
   commitHistory();
 
-  await Promise.all([loadBgmList(), loadLogos(), loadRecentJobs(), loadSystemInfo()]);
+  await Promise.all([loadBgmList(), loadLogos(), loadMediaList(), loadRecentJobs(), loadSystemInfo()]);
 
   // Populate saved default church/pastor names
   try {
