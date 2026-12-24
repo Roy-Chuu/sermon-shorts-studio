@@ -140,12 +140,12 @@ def test_api_endpoints_and_security():
     client = TestClient(app_module.app)
     health = client.get("/api/health").json()
     assert health["ok"] is True
-    assert health["version"] == "4.2.0"
+    assert health["version"] == "4.3.0"
 
     sys_info = client.get("/api/system-info").json()
     assert "encoders" in sys_info and "engines" in sys_info
     assert "encoder_diagnostics" in sys_info
-    assert sys_info["app_version"] == "4.2.0"
+    assert sys_info["app_version"] == "4.3.0"
 
     bgm = client.get("/api/bgm-list").json()
     assert len(bgm["tracks"]) == 12
@@ -164,14 +164,17 @@ def test_api_endpoints_and_security():
         r = client.get(bad_path)
         assert r.status_code in (400, 404), f"Expected 400/404 for {bad_path}, got {r.status_code}"
 
-    # Verify default descriptive preset label and v4.2.0 multi-mode / insert UI markers
+    # Verify default descriptive preset label and v4.2.0/v4.3.0 UI markers
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     assert "3단 분할 클린 헤더" in html
     assert "splitCleanHeader" in js
-    for marker in ("studioModeBar", "tab-insert", "addScriptureOverlay", "addImageOverlay"):
+    for marker in (
+        "studioModeBar", "tab-insert", "addScriptureOverlay", "addImageOverlay",
+        "fullRangeTrack", "energyWaveCanvas", "rangeHandleStart", "rangeHandleEnd", "autoApplyRecPreset",
+    ):
         assert marker in html, f"Missing HTML marker: {marker}"
-    for marker in ("worshipLyricCinema", "eventChristmasGold"):
+    for marker in ("worshipLyricCinema", "eventChristmasGold", "normalizeMultilineText"):
         assert marker in js, f"Missing JS marker: {marker}"
 
 
@@ -603,31 +606,31 @@ def test_updater_helpers_and_api(monkeypatch):
     import io as _io
     import updater
 
-    assert updater.parse_semver("v4.2.0") == (4, 2, 0)
-    assert updater.parse_semver("4.3") == (4, 3, 0)
-    assert updater.is_newer_version("4.3.0", "4.2.0") is True
-    assert updater.is_newer_version("4.2.0", "4.2.0") is False
-    assert updater.is_newer_version("4.1.9", "4.2.0") is False
+    assert updater.parse_semver("v4.3.0") == (4, 3, 0)
+    assert updater.parse_semver("4.4") == (4, 4, 0)
+    assert updater.is_newer_version("4.4.0", "4.3.0") is True
+    assert updater.is_newer_version("4.3.0", "4.3.0") is False
+    assert updater.is_newer_version("4.2.9", "4.3.0") is False
 
     assets = [
-        {"name": "SermonShortsStudio_v4.3.0_Windows_Setup.exe", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.3.0/win.exe", "size": 100 * 1024 * 1024},
-        {"name": "SermonShortsStudio_v4.3.0_Mac_AppleSilicon_arm64.dmg", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.3.0/arm.dmg", "size": 90 * 1024 * 1024},
-        {"name": "SermonShortsStudio_v4.3.0_Mac_Intel_x86_64.dmg", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.3.0/intel.dmg", "size": 95 * 1024 * 1024},
+        {"name": "SermonShortsStudio_v4.4.0_Windows_Setup.exe", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.4.0/win.exe", "size": 100 * 1024 * 1024},
+        {"name": "SermonShortsStudio_v4.4.0_Mac_AppleSilicon_arm64.dmg", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.4.0/arm.dmg", "size": 90 * 1024 * 1024},
+        {"name": "SermonShortsStudio_v4.4.0_Mac_Intel_x86_64.dmg", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.4.0/intel.dmg", "size": 95 * 1024 * 1024},
     ]
     assert updater.select_release_asset(assets, "Windows", "AMD64")["name"].endswith(".exe")
     assert "AppleSilicon_arm64" in updater.select_release_asset(assets, "Darwin", "arm64")["name"]
     assert "Intel_x86_64" in updater.select_release_asset(assets, "Darwin", "x86_64")["name"]
     assert updater.select_release_asset(assets, "Linux", "x86_64") is None
 
-    assert updater._is_allowed_asset_url("https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.3.0/win.exe")
+    assert updater._is_allowed_asset_url("https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.4.0/win.exe")
     assert not updater._is_allowed_asset_url("https://evil.example.com/malware.exe")
-    assert not updater._is_allowed_asset_url("http://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.3.0/win.exe")
+    assert not updater._is_allowed_asset_url("http://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.4.0/win.exe")
 
     fake_payload = json.dumps({
-        "tag_name": "v4.3.0",
-        "name": "v4.3.0 Release",
+        "tag_name": "v4.4.0",
+        "name": "v4.4.0 Release",
         "body": "테스트 릴리즈 노트",
-        "html_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/tag/v4.3.0",
+        "html_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/tag/v4.4.0",
         "published_at": "2026-12-25T00:00:00Z",
         "assets": assets,
     }).encode("utf-8")
@@ -643,8 +646,8 @@ def test_updater_helpers_and_api(monkeypatch):
     res = client.get("/api/update/check").json()
     assert res["ok"] is True
     assert res["update_available"] is True
-    assert res["latest_version"] == "4.3.0"
-    assert res["current_version"] == "4.2.0"
+    assert res["latest_version"] == "4.4.0"
+    assert res["current_version"] == "4.3.0"
 
 
 def test_media_upload_list_delete_and_security():
@@ -881,6 +884,225 @@ def test_ffmpeg_timed_overlays_scripture_and_image(tmp_path):
         shutil.rmtree(job_dir, ignore_errors=True)
         out_path.unlink(missing_ok=True)
         thumb_path.unlink(missing_ok=True)
+
+
+def test_normalize_multiline_text_fixes_escaped_and_slash_n():
+    from stt_ai import normalize_multiline_text
+
+    assert normalize_multiline_text("하나님의 계획을\\n받아들이는 삶") == "하나님의 계획을\n받아들이는 삶"
+    assert normalize_multiline_text("하나님의 계획을/n받아들이는 삶") == "하나님의 계획을\n받아들이는 삶"
+    assert normalize_multiline_text("A<br/>B<BR>C") == "A\nB\nC"
+    assert normalize_multiline_text("https://example.com/news") == "https://example.com/news"
+    assert normalize_multiline_text("하나님의 계획을\\n받아들이는 삶", single_line=True) == "하나님의 계획을 받아들이는 삶"
+    assert normalize_multiline_text("  첫째줄\\r\\n\\n\\n둘째줄  ") == "첫째줄\n\n둘째줄"
+
+
+def test_audio_timeline_and_energy_clips_full_coverage(tmp_path):
+    from media_analyzer import analyze_audio_timeline, discover_energy_clips
+    from stt_ai import MODE_PRESETS_INFO
+
+    # Build 150s synthetic event audio: quiet valleys + 3 distinct loud bursts (early 10-25s, mid 65-80s, loud noisy finale 125-145s)
+    src = tmp_path / "event_150s.mp4"
+    expr = (
+        "0.008*sin(2*PI*220*t)"
+        "+if(between(t,10,25),0.45*sin(2*PI*440*t),0)"
+        "+if(between(t,65,80),0.50*sin(2*PI*520*t),0)"
+        "+if(between(t,125,145),0.70*sin(2*PI*660*t)+0.25*sin(2*PI*1300*t),0)"
+    )
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "color=c=black:size=320x180:rate=5:duration=150",
+            "-f", "lavfi", "-i", f"aevalsrc='{expr}':s=8000:d=150",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "64k",
+            str(src),
+        ],
+        check=True,
+    )
+
+    tp = analyze_audio_timeline(src)
+    assert tp["duration_sec"] == pytest.approx(150.0, abs=1.5)
+    assert len(tp["waveform"]) >= 16
+    assert all(0 <= v <= 100 for v in tp["waveform"])
+    assert len(tp["acts"]) >= 2
+
+    clips = discover_energy_clips(
+        tp,
+        studio_mode="event",
+        min_sec=15,
+        max_sec=30,
+        max_clips=5,
+        video_title="성탄 행사 테스트",
+    )
+    assert len(clips) >= 3, f"Expected >=3 clips across 150s video, got {len(clips)}: {clips}"
+    assert any(c["start"] >= 110 for c in clips), f"Expected finale clip >=110s, got {[c['start'] for c in clips]}"
+
+    valid_event_ids = {pid for pid, _lbl, _d in MODE_PRESETS_INFO["event"]}
+    for c in clips:
+        assert c["recommended_preset"] in valid_event_ids
+        assert c["preset_label"]
+
+
+def test_storyboard_sheet_generation(tmp_path):
+    from media_analyzer import build_storyboard_sheets
+
+    src = tmp_path / "story_12s.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=10:duration=12",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            str(src),
+        ],
+        check=True,
+    )
+    sheets = build_storyboard_sheets(src, [1.0, 3.5, 6.5, 9.5], tmp_path / "sheets")
+    assert len(sheets) == 1
+    p = sheets[0]["path"]
+    assert p.exists() and p.stat().st_size > 8_000
+    assert p.read_bytes()[:3] == b"\xff\xd8\xff"
+
+
+def test_multimodal_director_mocked_gemini_and_preset(tmp_path, monkeypatch):
+    import media_analyzer
+
+    src = tmp_path / "mm_90s.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=5:duration=90",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=8000:duration=90",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "48k",
+            str(src),
+        ],
+        check=True,
+    )
+
+    monkeypatch.setattr(media_analyzer, "get_gemini_client", lambda: object())
+    monkeypatch.setattr(media_analyzer, "load_config", lambda: {"gemini_model": "gemini-3.5-flash-lite", "gemini_thinking_level": "LOW"})
+    monkeypatch.setattr(media_analyzer, "resolve_stt_engine", lambda _cfg: "gemini")
+
+    call_idx = {"n": 0}
+
+    def fake_gemini_safe(client, model, contents, schema=None, thinking_level=None, status_cb=None):
+        call_idx["n"] += 1
+        if call_idx["n"] == 1:
+            return _FakeResp(json.dumps({
+                "event_date": "2026.12.20",
+                "program_title": "송년 발표회",
+                "scripture_or_theme": "함께 드리는 축제",
+                "acts": [
+                    {"start_sec": 0, "end_sec": 40, "title": "유치부 워십", "mood": "따뜻함"},
+                    {"start_sec": 45, "end_sec": 90, "title": "청년부 피날레", "mood": "신남"},
+                ],
+                "clips": [
+                    {
+                        "start_sec": 5,
+                        "end_sec": 35,
+                        "act_name": "유치부 워십",
+                        "badge": "오프닝 무대",
+                        "title": "아이들의 첫 번째\\n{c}성탄 찬양{/c}",
+                        "reason": "밝은 오프닝 장면",
+                        "recommended_preset": "eventChristmasGold",
+                        "preset_reason": "따뜻한 성탄 분위기",
+                    },
+                    {
+                        "start_sec": 52,
+                        "end_sec": 85,
+                        "act_name": "청년부 피날레",
+                        "badge": "청년부 특별 무대",
+                        "title": "뜨거운 반전/n{c}피날레 랩 무대{/c}",
+                        "reason": "가장 에너지가 폭발하는 후반 하이라이트",
+                        "recommended_preset": "eventFestivalPop",
+                        "preset_reason": "신나는 청년부 랩 퍼포먼스",
+                    },
+                ],
+            }, ensure_ascii=False)), "gemini-3.5-flash-lite"
+        # Simulate instrumental/silent response for clip #1, speech for clip #2
+        if call_idx["n"] == 2:
+            return _FakeResp(json.dumps({"utterances": []})), "gemini-3.5-flash-lite"
+        return _FakeResp(json.dumps({"utterances": [{"start_sec": 1.0, "end_sec": 4.0, "text": "함께 기뻐하며 외쳐요"}]})), "gemini-3.5-flash-lite"
+
+    monkeypatch.setattr(media_analyzer, "_call_gemini_safe", fake_gemini_safe)
+    res = media_analyzer.analyze_multimodal_highlights(
+        source_mp4=src,
+        video_title="테스트 행사",
+        studio_mode="event",
+        min_sec=15,
+        max_sec=40,
+    )
+    assert res["analysis_engine"] == "multimodal"
+    assert len(res["clips"]) == 2
+    assert len(res["acts"]) == 2
+    assert res["timeline_profile"]["waveform"]
+    assert res["clips"][0]["title"] == "아이들의 첫 번째\n{c}성탄 찬양{/c}"
+    assert "\\n" not in res["clips"][0]["title"]
+    assert res["clips"][1]["title"] == "뜨거운 반전\n{c}피날레 랩 무대{/c}"
+    assert "/n" not in res["clips"][1]["title"]
+    assert res["clips"][1]["recommended_preset"] == "eventFestivalPop"
+    assert res["clips"][0]["subtitles"] == []
+    assert len(res["clips"][1]["subtitles"]) == 1
+
+
+def test_job_timeline_endpoint_and_direct_edit_multiclip(tmp_path):
+    import shutil
+    import time
+
+    src = tmp_path / "event_up.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=10:duration=8",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=8000:duration=8",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "64k",
+            str(src),
+        ],
+        check=True,
+    )
+    client = TestClient(app_module.app)
+    job_id = None
+    try:
+        r = client.post(
+            "/api/upload-video",
+            files={"file": ("festival_test.mp4", src.read_bytes(), "video/mp4")},
+            data={
+                "church_name": "테스트교회",
+                "pastor_name": "청년부",
+                "min_sec": "15",
+                "max_sec": "40",
+                "studio_mode": "event",
+                "skip_ai": "true",
+            },
+        )
+        assert r.status_code == 200
+        tid = r.json()["task_id"]
+        prog = None
+        for _ in range(60):
+            prog = client.get(f"/api/progress/{tid}").json()
+            if prog.get("status") in ("done", "error"):
+                break
+            time.sleep(0.1)
+        assert prog is not None and prog["status"] == "done", f"Unexpected progress: {prog}"
+        result = prog["result"]
+        job_id = result["job_id"]
+        assert result["timeline_profile"]["waveform"]
+        assert result["acts"]
+        assert len(result["clips"]) >= 1
+        assert result["clips"][0]["recommended_preset"]
+
+        tl = client.get(f"/api/jobs/{job_id}/timeline")
+        assert tl.status_code == 200
+        body = tl.json()
+        assert body["waveform"]
+        assert body["acts"]
+        assert body["duration_sec"] == pytest.approx(8.0, abs=0.8)
+    finally:
+        if job_id:
+            shutil.rmtree(JOBS_DIR / job_id, ignore_errors=True)
+
 
 
 

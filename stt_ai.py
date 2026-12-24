@@ -70,6 +70,74 @@ def get_attr(obj, key: str, default=None):
     return obj.get(key, default) if isinstance(obj, dict) else getattr(obj, key, default)
 
 
+# ---------- Text Normalization & Mode Preset Catalog ----------
+MODE_PRESETS_INFO: Dict[str, List[Tuple[str, str, str]]] = {
+    "sermon": [
+        ("splitCleanHeader", "3단 분할 클린 헤더", "깔끔하고 단정한 주일 설교 기본형 (본문·핵심 메시지)"),
+        ("coralBadge", "코랄 뱃지 클래식", "강한 질문이나 핵심 훅이 있는 선명한 설교 하이라이트"),
+        ("roseEditorial", "로즈 에디토리얼", "따뜻한 권면·가정·사랑 주제의 에디토리얼 분위기"),
+        ("forestSerif", "감성 명조 묵상형", "차분한 묵상·위로·기도·시편 말씀 톤"),
+        ("navyClassic", "딥 네이비 밴드", "신뢰감 있고 진중한 강해·교리·역사 설교"),
+        ("yellowImpact", "옐로우 임팩트", "시선을 강하게 끄는 도전·결단·강조 설교 멘트"),
+        ("blurCinema", "16:9 블러 액자", "가로 예배 무대/와이드 샷을 살리고 싶을 때"),
+        ("minimalBroadcast", "모던 화이트 미니멀", "깔끔한 뉴스·인터뷰·강의형 깔끔한 화이트 톤"),
+    ],
+    "worship": [
+        ("worshipLyricCinema", "시네마틱 가사형", "몰입감 있는 일반 찬양·경배·후렴 클라이맥스"),
+        ("worshipStageGlow", "라이브 무대 글로우", "뜨거운 라이브 워십·신나는 찬양·떼창·밴드 클라이맥스"),
+        ("worshipAcousticWarm", "어쿠스틱 16:9 블러", "잔잔한 어쿠스틱·피아노·기도회·독창·와이드 밴드 샷"),
+        ("worshipMinimalLyric", "미니멀 리릭 집중", "가사 자체에 온전히 집중하고 싶은 조용한 고백 구간"),
+        ("worshipSplitStage", "와이드 무대 3단 분할", "전체 찬양팀과 회중 무대를 넓게 보여주는 3단 구성"),
+    ],
+    "event": [
+        ("eventChristmasGold", "성탄 골드 & 크림슨", "성탄·절기·감사 발표회, 따뜻한 축제 분위기의 무대"),
+        ("eventStageWide", "무대 전체 16:9 블러", "합창·단체 율동·무대 전체 안무가 넓게 펼쳐진 공연"),
+        ("eventFestivalPop", "행사·청년부 팝", "신나는 청년부 무대, 랩/댄스/특별 퍼포먼스, 유쾌한 반전 하이라이트"),
+        ("eventRecitalClassic", "클래식 음악회·성가대", "성가대·오케스트라·기악 연주·클래식한 독창 무대"),
+        ("eventHighlightClean", "행사 스케치 클린형", "인사·인터뷰·간증·축사·행사 현장 스케치"),
+    ],
+}
+
+
+def resolve_valid_preset(studio_mode: str, candidate: str) -> Tuple[str, str]:
+    """Validate and return (preset_id, korean_label) for the given studio_mode."""
+    mode = (studio_mode or "sermon").strip().lower()
+    entries = MODE_PRESETS_INFO.get(mode) or MODE_PRESETS_INFO["sermon"]
+    cand = (candidate or "").strip()
+    for pid, label, _desc in entries:
+        if pid == cand or pid.lower() == cand.lower():
+            return pid, label
+    return entries[0][0], entries[0][1]
+
+
+def format_preset_catalog_for_prompt(studio_mode: str) -> str:
+    mode = (studio_mode or "sermon").strip().lower()
+    entries = MODE_PRESETS_INFO.get(mode) or MODE_PRESETS_INFO["sermon"]
+    return "\n".join(f"  - `{pid}` ({label}): {desc}" for pid, label, desc in entries)
+
+
+def normalize_multiline_text(text: Any, single_line: bool = False) -> str:
+    """Convert literal \\n, /n, <br/> escapes to real newlines (or spaces when single_line=True)."""
+    if text is None:
+        return ""
+    s = str(text)
+    if not s:
+        return ""
+    # Replace escaped CRLF / LF / CR sequences first
+    s = s.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "\n")
+    s = s.replace("\r\n", "\n").replace("\r", "\n")
+    # Replace HTML break tags
+    s = re.sub(r"<br\s*/?>", "\n", s, flags=re.IGNORECASE)
+    # Replace standalone/Korean-adjacent literal "/n" while keeping URLs like https://example.com/news safe
+    s = re.sub(r"(?<![A-Za-z0-9_:/])/n(?![A-Za-z0-9_])", "\n", s)
+    if single_line:
+        return re.sub(r"\s+", " ", s).strip()
+    lines = [ln.strip() for ln in s.split("\n")]
+    s = "\n".join(lines)
+    s = re.sub(r"\n{3,}", "\n\n", s)
+    return s.strip()
+
+
 # ---------- Non-Truncating Korean Word-Level Caption Splitter ----------
 def _split_text_proportional(start: float, end: float, text: str, max_chunk_chars: int = 34) -> List[dict]:
     """Fallback splitter for long segment-only utterances using clause/word boundaries."""
@@ -667,10 +735,12 @@ def transcribe_local_whisper(
 # ---------- Token-Saving Gemini Highlight Selection + Sparse Typo Proofreading ----------
 class HighlightClipSchema(BaseModel):
     badge: str = Field(description="상단 소제목 또는 성경 본문 (10~20자, 핵심 질문/상황/본문)")
-    title: str = Field(description="메인 큰 제목 (임팩트 있게 8~18자, 핵심 단어는 {c}단어{/c}로 강조, 필요시 줄바꿈 \\n 사용)")
+    title: str = Field(description="메인 큰 제목 (8~18자, 핵심 단어 하나에만 {c}단어{/c} 강조. 2줄 구성 시 실제 개행만 사용하고 \\n이나 /n 글자를 직접 적지 말 것)")
     reason: str = Field(description="이 구간이 숏츠로 좋은 이유 한 줄")
     start_seg_id: int = Field(description="시작 세그먼트 id (정확히 녹취록 [id] 참조)")
     end_seg_id: int = Field(description="종료 세그먼트 id (시작 id 이상)")
+    recommended_preset: str = Field(default="", description="이 구간 분위기에 가장 잘 어울리는 프리셋 ID")
+    preset_reason: str = Field(default="", description="이 프리셋을 추천한 이유 한 줄")
 
 
 class SubtitleCorrection(BaseModel):
@@ -744,20 +814,26 @@ def recommend_clips_with_gemini(
     )
 
     mode = (studio_mode or "sermon").strip().lower()
+    preset_guide = format_preset_catalog_for_prompt(mode)
     if mode == "worship":
         prompt = f"""당신은 한국 교회 찬양·워십 숏폼 전문 PD이자 찬양 가사 교정 전문가입니다.
 아래 찬양 영상 제목과 번호가 매겨진 가사/녹취록을 분석해, 가장 은혜롭고 감동이 깊은 후렴·클라이맥스·브릿지 숏츠 구간 5개를 선정하세요.
 
 [영상 제목]: {video_title}
 
+[사용 가능한 프리셋 ID 목록]
+{preset_guide}
+
 [필수 조건]
 1. 각 구간은 start_seg_id ~ end_seg_id 범위의 길이가 반드시 **{min_sec}초 이상 ~ {max_sec}초 이하**가 되도록 잡으세요.
    (중요: 녹취록의 시작/종료 초 차이를 계산해 {min_sec}초 미만인 짧은 구간을 뽑지 마세요!)
-2. 서로 겹치지 않는 다양한 핵심 찬양 구간(후렴, 고백, 브릿지, 선포 등)을 5개 고르세요.
+2. **전체 타임라인(초반·중반·후반·피날레)**에 고르게 분포하도록 서로 겹치지 않는 핵심 찬양 구간 5개를 고르세요.
 3. 각 구간 메타:
    - badge: 곡 제목 또는 예배/찬양 테마 (10~20자)
-   - title: 메인 큰 제목 (감동적인 핵심 가사 훅 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그를 적용하세요. 필요하면 \\n 줄바꿈으로 2줄 구성)
+   - title: 메인 큰 제목 (감동적인 핵심 가사 훅 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그를 적용하세요. 2줄로 나눌 때는 **실제 줄바꿈만** 사용하고 `\\n`이나 `/n` 글자를 절대 직접 적지 마세요!)
    - reason: 왜 이 찬양 구간이 숏츠로 좋은지 한 줄 설명
+   - recommended_preset: 위 프리셋 ID 목록 중 이 구간 분위기에 가장 잘 맞는 ID 1개
+   - preset_reason: 해당 프리셋을 추천한 이유 한 줄
 4. 영상 제목/녹취록에서 sermon_date(예배 날짜 예: 2026.12.20), scripture(곡 제목 또는 예배명), sermon_title(찬양팀/행사 제목)을 추출하세요.
 5. ★토큰 절약 + 정확한 가사 교정★
    전체 자막을 복사해 출력하지 마세요! 대신 **추천된 5구간 안에 포함된 세그먼트 중** 실제 음성 인식 오타(찬양 가사·신학 용어·띄어쓰기 오류)가 있는 세그먼트만 `corrections` 목록에 담아 수정하세요.
@@ -772,14 +848,19 @@ def recommend_clips_with_gemini(
 
 [영상 제목]: {video_title}
 
+[사용 가능한 프리셋 ID 목록]
+{preset_guide}
+
 [필수 조건]
 1. 각 구간은 start_seg_id ~ end_seg_id 범위의 길이가 반드시 **{min_sec}초 이상 ~ {max_sec}초 이하**가 되도록 잡으세요.
    (중요: 녹취록의 시작/종료 초 차이를 계산해 {min_sec}초 미만인 짧은 구간을 뽑지 마세요!)
-2. 성탄 발표회, 성가대/특송, 아동·청년 공연, 수련회, 간증 등 맥락에서 서로 겹치지 않는 최고의 하이라이트 5개를 고르세요.
+2. 성탄 발표회, 성가대/특송, 아동·청년 공연, 수련회, 간증 등 맥락에서 **초반·중반·후반·피날레**에 고르게 퍼진 서로 겹치지 않는 최고의 하이라이트 5개를 고르세요. (가장 앞 인트로만 뽑지 마세요!)
 3. 각 구간 메타:
    - badge: 순서명 또는 행사 부제 (10~20자)
-   - title: 메인 큰 제목 (활기차고 매력적인 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그를 적용하세요. 필요하면 \\n 줄바꿈으로 2줄 구성)
+   - title: 메인 큰 제목 (활기차고 매력적인 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그를 적용하세요. 2줄로 나눌 때는 **실제 줄바꿈만** 사용하고 `\\n`이나 `/n` 글자를 절대 직접 적지 마세요!)
    - reason: 왜 이 장면이 숏츠로 좋은지 한 줄 설명
+   - recommended_preset: 위 프리셋 ID 목록 중 이 무대 분위기에 가장 잘 맞는 ID 1개
+   - preset_reason: 해당 프리셋을 추천한 이유 한 줄
 4. 영상 제목/녹취록에서 sermon_date(행사 날짜 예: 2026.12.25), scripture(프로그램/순서명), sermon_title(행사명)을 추출하세요.
 5. ★토큰 절약 + 정확한 원문 교정★
    전체 자막을 복사해 출력하지 마세요! 대신 **추천된 5구간 안에 포함된 세그먼트 중** 실제 음성 인식 오타·고유명사·띄어쓰기 오류가 있는 세그먼트만 `corrections` 목록에 담아 수정하세요.
@@ -794,14 +875,19 @@ def recommend_clips_with_gemini(
 
 [영상 제목]: {video_title}
 
+[사용 가능한 프리셋 ID 목록]
+{preset_guide}
+
 [필수 조건]
 1. 각 구간은 start_seg_id ~ end_seg_id 범위의 길이가 반드시 **{min_sec}초 이상 ~ {max_sec}초 이하**가 되도록 잡으세요.
    (중요: 녹취록의 시작/종료 초 차이를 계산해 {min_sec}초 미만인 짧은 구간을 뽑지 마세요!)
-2. 서로 겹치지 않는 다양한 핵심 포인트를 5개 고르세요.
+2. **전체 설교 흐름(서론·본론·결론)**에서 서로 겹치지 않는 다양한 핵심 포인트를 5개 고르세요.
 3. 각 구간 메타:
    - badge: 상단 소제목 또는 본문 표기 (10~20자)
-   - title: 메인 큰 제목 (임팩트 있게 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그를 적용하세요. 필요하면 \\n 줄바꿈으로 2줄 구성)
+   - title: 메인 큰 제목 (임팩트 있게 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그를 적용하세요. 2줄로 나눌 때는 **실제 줄바꿈만** 사용하고 `\\n`이나 `/n` 글자를 절대 직접 적지 마세요!)
    - reason: 왜 이 구간이 숏츠로 좋은지 한 줄 설명
+   - recommended_preset: 위 프리셋 ID 목록 중 이 구간 톤과 메시지에 가장 잘 맞는 ID 1개
+   - preset_reason: 해당 프리셋을 추천한 이유 한 줄
 4. 영상 제목/설교 서두에서 sermon_date(예: 2026.12.06), scripture(예: 누가복음 1:5-25), sermon_title을 추출하세요.
 5. ★토큰 절약 + 정확한 원문 교정★
    전체 자막을 복사해 출력하지 마세요! 대신 **추천된 5구간 안에 포함된 세그먼트 중** 실제 음성 인식 오타(예: 사가라→사가랴, 바로 없기는→바라옵기는, 성경 인명/지명/신학 용어 오인식, 어색한 띄어쓰기)가 있는 세그먼트만 `corrections` 목록에 담아 수정하세요.
@@ -830,7 +916,7 @@ def recommend_clips_with_gemini(
     applied_corrections = 0
     for corr in (parsed.get("corrections") or []):
         sid = corr.get("seg_id")
-        new_txt = str(corr.get("corrected_text") or "").strip()
+        new_txt = normalize_multiline_text(corr.get("corrected_text"), single_line=True)
         if sid in id_to_idx and new_txt:
             idx = id_to_idx[sid]
             old_txt = corrected_segments[idx]["text"]
@@ -864,21 +950,25 @@ def recommend_clips_with_gemini(
         else:
             subs = build_timed_captions(segments=slice_segs, words=None, max_chars=18, max_lines=2, max_dur=4.5)
 
+        rec_pid, rec_label = resolve_valid_preset(mode, str(raw_clip.get("recommended_preset") or ""))
         clips_out.append({
-            "badge": str(raw_clip.get("badge") or "").strip(),
-            "title": str(raw_clip.get("title") or "").strip(),
-            "reason": str(raw_clip.get("reason") or "").strip(),
+            "badge": normalize_multiline_text(raw_clip.get("badge"), single_line=True),
+            "title": normalize_multiline_text(raw_clip.get("title"), single_line=False),
+            "reason": normalize_multiline_text(raw_clip.get("reason"), single_line=True),
             "start": c_start,
             "end": c_end,
             "start_seg_id": corrected_segments[s_idx]["id"],
             "end_seg_id": corrected_segments[e_idx]["id"],
             "subtitles": subs,
+            "recommended_preset": rec_pid,
+            "preset_label": rec_label,
+            "preset_reason": normalize_multiline_text(raw_clip.get("preset_reason"), single_line=True),
         })
 
     return {
-        "sermon_date": str(parsed.get("sermon_date") or "").strip(),
-        "scripture": str(parsed.get("scripture") or "").strip(),
-        "sermon_title": str(parsed.get("sermon_title") or "").strip() or video_title,
+        "sermon_date": normalize_multiline_text(parsed.get("sermon_date"), single_line=True),
+        "scripture": normalize_multiline_text(parsed.get("scripture"), single_line=True),
+        "sermon_title": normalize_multiline_text(parsed.get("sermon_title"), single_line=True) or normalize_multiline_text(video_title, single_line=True),
         "segments": corrected_segments,
         "clips": clips_out,
         "applied_corrections": applied_corrections,

@@ -424,7 +424,7 @@ const STUDIO_MODES = {
       { id: "worshipSplitStage", label: "와이드 무대 3단 분할", cls: "purple" },
     ],
     defaultPreset: "worshipLyricCinema",
-    defaultSkipAi: true,
+    defaultSkipAi: false,
     defaultBgmOnFirstLoad: false,
     sampleContent: {
       badgeText: "주일 2부 찬양 · 경배",
@@ -437,12 +437,12 @@ const STUDIO_MODES = {
       ],
     },
     uiLabels: {
-      srcCardTitle: "🎸 찬양·워십 영상 불러오기 (원음 유지 · 빠른 편집 기본)",
+      srcCardTitle: "🎸 찬양·워십 영상 불러오기 (전체 오디오+장면 분석 · 자동 프리셋)",
       lblChurchName: "교회 / 찬양팀명",
       lblPastorName: "인도자 / 보컬 (선택)",
       pastorPlaceholder: "예: 청년부 찬양팀",
       recentJobsTitle: "📂 최근 불러온 찬양·영상 목록",
-      clipListTitle: "🎵 구간 선택 / 하이라이트",
+      clipListTitle: "🎵 구간 선택 / 하이라이트 (전반~피날레)",
       subTimelineTitle: "🎼 가사 자막 타임라인 (일괄 입력 지원)",
       badgeCardTitle: "🏷 상단 곡명 / 예배 태그 (뱃지)",
       badgePlaceholder: "예: 은혜 · 주일오후 찬양예배",
@@ -455,7 +455,7 @@ const STUDIO_MODES = {
       lblMetaChurchPastor: "교회명 · 찬양팀",
       metaChurchPh: "예: 은혜교회 찬양팀",
       capStyleCardTitle: "🎼 찬양 가사 자막 스타일 (원음 보존 추천)",
-      analyzeBtnText: "찬양 영상 불러오기 (AI 생략 시 즉시 편집)",
+      analyzeBtnText: "전체 영상 멀티모달 찬양 하이라이트 분석",
     },
   },
   event: {
@@ -471,7 +471,7 @@ const STUDIO_MODES = {
       { id: "eventHighlightClean", label: "행사 스케치 클린형", cls: "teal" },
     ],
     defaultPreset: "eventChristmasGold",
-    defaultSkipAi: true,
+    defaultSkipAi: false,
     defaultBgmOnFirstLoad: false,
     sampleContent: {
       badgeText: "2026 성탄 감사 발표회",
@@ -484,12 +484,12 @@ const STUDIO_MODES = {
       ],
     },
     uiLabels: {
-      srcCardTitle: "🎉 행사·공연 영상 불러오기 (빠른 편집 · AI 선택)",
+      srcCardTitle: "🎉 행사·공연 영상 불러오기 (전체 무대·에너지 스캔 · 자동 프리셋)",
       lblChurchName: "교회 / 부서명",
       lblPastorName: "출연팀 / 담당 (선택)",
       pastorPlaceholder: "예: 아동부 · 성가대",
       recentJobsTitle: "📂 최근 불러온 행사·영상 목록",
-      clipListTitle: "🎬 하이라이트 / 편집 구간",
+      clipListTitle: "🎬 하이라이트 / 무대 순서 (전반~피날레)",
       subTimelineTitle: "📝 행사 자막 타임라인 (수정 즉시 반영)",
       badgeCardTitle: "🏷 상단 행사명 / 순서 태그 (뱃지)",
       badgePlaceholder: "예: 2026 성탄 발표회 · 유치부 무대",
@@ -502,7 +502,7 @@ const STUDIO_MODES = {
       lblMetaChurchPastor: "교회명 · 출연팀",
       metaChurchPh: "예: 은혜교회 · 유치부",
       capStyleCardTitle: "💬 행사 자막 스타일 (FFmpeg ASS 1:1 매칭)",
-      analyzeBtnText: "행사 영상 불러오기 (AI 생략 시 즉시 편집)",
+      analyzeBtnText: "전체 무대 멀티모달 하이라이트·프리셋 분석",
     },
   },
 };
@@ -577,6 +577,13 @@ let studioMode = (() => {
 let state = loadDraftState(studioMode);
 let currentJob = null;
 let currentSubs = JSON.parse(JSON.stringify(STUDIO_MODES[studioMode].sampleContent.sampleSubs));
+let timelineWaveform = [];
+let timelineActs = [];
+let fullVideoDuration = 60;
+let timelineZoom = 1;
+let timelineViewStart = 0;
+let isScoutingOutsideClip = false;
+let activeClipIdx = -1;
 let activeSubIdx = 0;
 let timedOverlays = [];
 let selectedOverlayId = null;
@@ -629,8 +636,28 @@ function escapeHtml(str) {
 }
 
 function fmtTime(sec) {
-  const s = Math.max(0, Number(sec) || 0);
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const hh = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (hh > 0) return `${hh}:${String(mm).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  return `${String(mm).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
+function normalizeMultilineText(text, singleLine = false) {
+  if (text === null || text === undefined) return "";
+  let s = String(text);
+  if (!s) return "";
+  // Convert escaped sequences and HTML line breaks into real newlines
+  s = s.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\\r/g, "\n");
+  s = s.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  s = s.replace(/<br\s*\/?>/gi, "\n");
+  // Convert standalone or Korean-adjacent "/n" while protecting URLs like https://example.com/news
+  s = s.replace(/(?<![A-Za-z0-9_:/])\/n(?![A-Za-z0-9_])/g, "\n");
+  if (singleLine) return s.replace(/\s+/g, " ").trim();
+  s = s.split("\n").map((ln) => ln.trim()).join("\n");
+  s = s.replace(/\n{3,}/g, "\n\n");
+  return s.trim();
 }
 
 function fmtEta(sec) {
@@ -769,6 +796,7 @@ function saveDraftState() {
       timedOverlays,
       meta: _readMetaFields(),
       skipAi: !!document.getElementById("skipAiAnalyze")?.checked,
+      v43SkipAiMigrated: true,
     }));
   } catch {}
 }
@@ -793,7 +821,7 @@ function loadModeWorkspace(mode) {
         currentSubs: Array.isArray(parsed.currentSubs) ? parsed.currentSubs : JSON.parse(JSON.stringify(m.sampleContent.sampleSubs)),
         timedOverlays: Array.isArray(parsed.timedOverlays) ? parsed.timedOverlays : [],
         meta: parsed.meta || {},
-        skipAi: typeof parsed.skipAi === "boolean" ? parsed.skipAi : m.defaultSkipAi,
+        skipAi: (parsed.v43SkipAiMigrated && typeof parsed.skipAi === "boolean") ? parsed.skipAi : m.defaultSkipAi,
       };
     }
     // Backward compatibility with v4.1 flat sermon draft
@@ -1071,6 +1099,28 @@ function drawRichLine(targetCtx, lineStr, opts) {
   return { left: startX, width: totalW };
 }
 
+function measureRichLineWidth(targetCtx, lineStr, opts) {
+  const baseSize = Number(opts.baseSize) || 88;
+  const defaultColor = opts.defaultColor || "#ffffff";
+  const accentColor = opts.accentColor || state.accentColor;
+  const fontFamily = opts.fontFamily || state.titleFont || "Pretendard";
+  const fontWeight = opts.fontWeight || state.titleWeight || "800";
+  const sp = Number(opts.letterSpacing) || 0;
+  const tokens = parseRichLine(lineStr, defaultColor, accentColor);
+  let totalW = 0;
+  targetCtx.save();
+  for (const tk of tokens) {
+    const fSize = Math.round(baseSize * tk.scale);
+    targetCtx.font = `${fontWeight} ${fSize}px "${fontFamily}", "Noto Sans KR", "Malgun Gothic", sans-serif`;
+    const tw = measureTextSp(targetCtx, tk.text, sp);
+    const padX = tk.box ? Math.round(fSize * 0.22) : 0;
+    const marginX = tk.box ? Math.round(fSize * 0.08) : 0;
+    totalW += tw + padX * 2 + marginX * 2;
+  }
+  targetCtx.restore();
+  return totalW;
+}
+
 function drawRichTitleLine(targetCtx, lineStr, align, topY, baseSize, defaultColor) {
   return drawRichLine(targetCtx, lineStr, {
     align,
@@ -1254,10 +1304,25 @@ function drawStaticOverlay(targetCtx, recordHits = false) {
     if (recordHits) hitBoxes.push({ id: "badge", label: "상단 뱃지/본문", x: bx - 6, y: by - bh / 2 - 6, w: bw + 12, h: bh + 12 });
   }
 
-  // 5) Main Rich-Text Title
+  // 5) Main Rich-Text Title (with literal \n / /n normalization & auto-fit width guard)
   if (state.titleOn && (state.mainTitle || "").trim()) {
-    const lines = state.mainTitle.split("\n").filter((l) => l.trim() !== "");
-    const baseSize = Number(state.titleSize) || 92;
+    const cleanTitle = normalizeMultilineText(state.mainTitle, false);
+    const lines = cleanTitle.split("\n").filter((l) => l.trim() !== "");
+    let baseSize = Number(state.titleSize) || 92;
+    const maxSafeW = 992;
+    const titleMeasureOpts = {
+      baseSize,
+      defaultColor: state.titleColor || "#ffffff",
+      accentColor: state.accentColor,
+      fontFamily: state.titleFont || "Pretendard",
+      fontWeight: state.titleWeight || "800",
+      letterSpacing: state.letterSpacing,
+    };
+    const widest = lines.reduce((mx, ln) => Math.max(mx, measureRichLineWidth(targetCtx, ln, titleMeasureOpts)), 0);
+    if (widest > maxSafeW) {
+      const scale = Math.max(0.52, maxSafeW / widest);
+      baseSize = Math.max(28, Math.floor(baseSize * scale));
+    }
     const step = baseSize * (Number(state.lineHeight) || 1.15);
     const ty = Number(state.titleY) || 110;
     let minX = Infinity, maxX = -Infinity;
@@ -1277,7 +1342,8 @@ function drawStaticOverlay(targetCtx, recordHits = false) {
 
   // 6) Footer Sermon Info (multi-line supported!)
   if (state.footerOn && (state.footerText || "").trim()) {
-    const lines = state.footerText.split("\n").filter((l) => l.trim() !== "");
+    const cleanFooter = normalizeMultilineText(state.footerText, false);
+    const lines = cleanFooter.split("\n").filter((l) => l.trim() !== "");
     const fSize = Number(state.footerSize) || 30;
     const lineH = fSize * 1.42;
     const fy = Number(state.footerY) || 1745;
@@ -1478,7 +1544,7 @@ function drawOutroCanvas(targetCtx, recordHits = false) {
   }
 
   // Outro Rich Text (same inline tags & effects as mainTitle!)
-  const lines = (state.outroText || "").split("\n").filter((x) => x.trim() !== "");
+  const lines = normalizeMultilineText(state.outroText || "", false).split("\n").filter((x) => x.trim() !== "");
   const fSize = Number(state.outroTextSize) || 56;
   const lineH = fSize * (Number(state.outroTextLineHeight) || 1.35);
   const tx = Number(state.outroTextX) || 540;
@@ -1568,7 +1634,7 @@ function ensureMediaImageLoaded(filename) {
 }
 
 function _wrapRichLines(targetCtx, text, maxWidthPx, fontFamily, fontWeight, fontSize, letterSpacing) {
-  const rawLines = String(text || "").replace(/\r/g, "").split("\n");
+  const rawLines = normalizeMultilineText(text || "", false).split("\n");
   const out = [];
   targetCtx.save();
   targetCtx.font = `${fontWeight} ${fontSize}px "${fontFamily}", "Noto Sans KR", "Malgun Gothic", sans-serif`;
@@ -2348,6 +2414,7 @@ function syncInputsFromState() {
   }
   updateBgmMetaBox();
   renderTimelineMarkers();
+  renderFullRangeSlider();
 }
 
 function bindControls() {
@@ -2516,8 +2583,11 @@ function bindControls() {
       if (isZ && !e.shiftKey) { e.preventDefault(); undo(); return; }
       if ((isZ && e.shiftKey) || isY) { e.preventDefault(); redo(); return; }
     }
-    if (e.code === "Space" && !["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(e.target.tagName)) {
-      if (currentJob && videoEl.src) { e.preventDefault(); togglePreviewPlay(); }
+    const inField = ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(e.target.tagName);
+    if (!inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.code === "Space" && currentJob && videoEl.src) { e.preventDefault(); togglePreviewPlay(); return; }
+      if (e.code === "KeyI" && currentJob && videoEl.src) { e.preventDefault(); setClipStartFromPlayhead(); return; }
+      if (e.code === "KeyO" && currentJob && videoEl.src) { e.preventDefault(); setClipEndFromPlayhead(); return; }
     }
   });
 
@@ -2538,18 +2608,27 @@ function bindControls() {
   });
 
   // Video Preview Sync
+  videoEl.addEventListener("loadedmetadata", () => {
+    if (isFinite(videoEl.duration) && videoEl.duration > 0) {
+      fullVideoDuration = Math.max(fullVideoDuration, videoEl.duration);
+      renderFullRangeSlider();
+    }
+  });
+
   videoEl.addEventListener("timeupdate", () => {
     const s = Number(state.clipStart) || 0;
     const e = Number(state.clipEnd) || 60;
     const cur = videoEl.currentTime;
-    if (isPlayingPreview && e > s && cur >= e) {
+    if (isPlayingPreview && !isScoutingOutsideClip && e > s && cur >= e) {
       pausePreviewPlay();
       videoEl.currentTime = s;
       return;
     }
     const scrub = document.getElementById("clipScrubber");
-    scrub.min = s; scrub.max = Math.max(s + 1, e); scrub.value = cur;
-    document.getElementById("timeReadout").textContent = `${fmtTime(cur)} / ${fmtTime(e)}`;
+    scrub.min = s; scrub.max = Math.max(s + 1, e);
+    scrub.value = Math.max(s, Math.min(Math.max(s + 1, e), cur));
+    document.getElementById("timeReadout").textContent = `${fmtTime(cur)} / ${fmtTime(isScoutingOutsideClip ? fullVideoDuration : e)}`;
+    updateRangePlayhead(cur);
     highlightCurrentSubRow(cur);
     if (state.layout === "blur" && Math.abs(videoBgEl.currentTime - cur) > 0.25) {
       videoBgEl.currentTime = cur;
@@ -2558,11 +2637,13 @@ function bindControls() {
   });
 
   document.getElementById("clipScrubber").addEventListener("input", (e) => {
+    isScoutingOutsideClip = false;
     const t = Number(e.target.value);
     if (videoEl.src) {
       videoEl.currentTime = t;
       if (state.layout === "blur") videoBgEl.currentTime = t;
     }
+    updateRangePlayhead(t);
     renderCanvas();
   });
 }
@@ -2684,7 +2765,7 @@ function startPreviewPlay() {
   showingOutroPreview = false;
   const s = Number(state.clipStart) || 0;
   const e = Number(state.clipEnd) || 60;
-  if (videoEl.currentTime < s || videoEl.currentTime >= e - 0.15) {
+  if (!isScoutingOutsideClip && (videoEl.currentTime < s || videoEl.currentTime >= e - 0.15)) {
     videoEl.currentTime = s;
     if (state.layout === "blur") videoBgEl.currentTime = s;
   }
@@ -3187,36 +3268,433 @@ async function deleteJobItem(jobId, title) {
   showToast("작업이 삭제되었습니다.");
 }
 
+function applyPresetById(presetId, reason = "", deferCommit = false) {
+  if (!presetId) return false;
+  const m = STUDIO_MODES[studioMode] || STUDIO_MODES.sermon;
+  const preset =
+    (m.presets && m.presets[presetId]) ||
+    STYLE_PRESETS[presetId] ||
+    WORSHIP_PRESETS[presetId] ||
+    EVENT_PRESETS[presetId];
+  if (!preset) return false;
+  const meta =
+    (m.presetMeta || []).find((p) => p.id === presetId) ||
+    Object.values(STUDIO_MODES).flatMap((x) => x.presetMeta || []).find((p) => p.id === presetId);
+  const label = meta ? meta.label : presetId;
+  Object.keys(preset).forEach((k) => { if (!CONTENT_KEYS.includes(k)) state[k] = preset[k]; });
+  state.activePreset = presetId;
+  showingOutroPreview = false;
+  applyVideoStyle();
+  updateBgmAudioSource();
+  if (!deferCommit) {
+    syncInputsFromState();
+    loadFontsAndRender();
+    saveDraftState();
+    commitHistory();
+    showToast(`🎨 "${label}" 프리셋 적용${reason ? " · " + reason : ""}`);
+  }
+  return true;
+}
+
+function renderActChapterStrip() {
+  const strip = document.getElementById("actChapterStrip");
+  if (!strip) return;
+  if (!timelineActs || !timelineActs.length) {
+    strip.style.display = "none";
+    strip.innerHTML = "";
+    return;
+  }
+  strip.style.display = "flex";
+  strip.innerHTML = "";
+  timelineActs.forEach((act) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "act-chip";
+    const lbl = normalizeMultilineText(act.label || act.phase || `구간 #${act.id}`, true);
+    chip.innerHTML = `${escapeHtml(lbl)}<span class="act-t">${fmtTime(act.start)}</span>`;
+    chip.title = `${lbl} (${fmtTime(act.start)} ~ ${fmtTime(act.end)}) — 클릭하면 해당 시점으로 이동`;
+    chip.onclick = () => {
+      const targetT = Number(act.start) || 0;
+      isScoutingOutsideClip = true;
+      if (videoEl.src) seekToSec(targetT);
+      if (timelineZoom > 1) {
+        const viewDur = fullVideoDuration / timelineZoom;
+        timelineViewStart = Math.max(0, Math.min(fullVideoDuration - viewDur, targetT - viewDur * 0.2));
+      }
+      renderFullRangeSlider();
+      updateRangePlayhead(targetT);
+      showToast(`${lbl} (${fmtTime(targetT)}) 시점으로 이동 · [I]/[O]로 구간 지정`);
+    };
+    strip.appendChild(chip);
+  });
+}
+
+function getTimelineViewBounds() {
+  const total = Math.max(1, Number(fullVideoDuration) || 60);
+  const z = Math.max(1, Math.min(24, Number(timelineZoom) || 1));
+  const viewDur = total / z;
+  const maxStart = Math.max(0, total - viewDur);
+  const viewStart = Math.max(0, Math.min(maxStart, Number(timelineViewStart) || 0));
+  return { total, viewStart, viewDur, viewEnd: viewStart + viewDur };
+}
+
+function updateRangePlayhead(curSec) {
+  const ph = document.getElementById("rangePlayhead");
+  if (!ph) return;
+  const { viewStart, viewDur } = getTimelineViewBounds();
+  const frac = (Number(curSec || 0) - viewStart) / Math.max(0.1, viewDur);
+  if (frac < 0 || frac > 1) {
+    ph.style.opacity = "0";
+  } else {
+    ph.style.opacity = "1";
+    ph.style.left = `${(frac * 100).toFixed(3)}%`;
+  }
+}
+
+function renderFullRangeSlider() {
+  const track = document.getElementById("fullRangeTrack");
+  const canvasEl = document.getElementById("energyWaveCanvas");
+  const box = document.getElementById("rangeSelectionBox");
+  const pins = document.getElementById("timelineActPins");
+  if (!track || !canvasEl || !box) return;
+
+  const s = Math.max(0, Number(state.clipStart) || 0);
+  const e = Math.max(s + 0.5, Number(state.clipEnd) || s + 1);
+  if (e > fullVideoDuration) fullVideoDuration = e;
+  const { total, viewStart, viewDur, viewEnd } = getTimelineViewBounds();
+
+  const durEl = document.getElementById("fullDurReadout");
+  if (durEl) durEl.textContent = `총 ${fmtTime(total)}`;
+  const sumEl = document.getElementById("rangeSummaryReadout");
+  if (sumEl) sumEl.textContent = `${fmtTime(s)} ~ ${fmtTime(e)} (${Math.round(e - s)}초)`;
+
+  // Draw waveform bars cropped cleanly to current zoom window
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cssW = Math.max(200, track.clientWidth || 480);
+  const cssH = Math.max(36, track.clientHeight || 44);
+  if (canvasEl.width !== Math.round(cssW * dpr) || canvasEl.height !== Math.round(cssH * dpr)) {
+    canvasEl.width = Math.round(cssW * dpr);
+    canvasEl.height = Math.round(cssH * dpr);
+  }
+  const wc = canvasEl.getContext("2d");
+  wc.save();
+  wc.setTransform(dpr, 0, 0, dpr, 0, 0);
+  wc.clearRect(0, 0, cssW, cssH);
+
+  // Subtle time grid ticks
+  wc.strokeStyle = "rgba(148, 163, 184, 0.14)";
+  wc.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    const gx = (cssW * i) / 4;
+    wc.beginPath(); wc.moveTo(gx, 0); wc.lineTo(gx, cssH); wc.stroke();
+  }
+
+  if (timelineWaveform && timelineWaveform.length > 0) {
+    const wn = timelineWaveform.length;
+    const barCount = Math.min(180, Math.max(24, Math.floor(cssW / 3)));
+    const barW = cssW / barCount;
+    for (let b = 0; b < barCount; b++) {
+      const t = viewStart + ((b + 0.5) / barCount) * viewDur;
+      const wi = Math.max(0, Math.min(wn - 1, Math.floor((t / total) * wn)));
+      const val = Math.max(4, Math.min(100, Number(timelineWaveform[wi]) || 0));
+      const bh = Math.max(3, (val / 100) * (cssH - 8));
+      const y = cssH - bh - 2;
+      if (val >= 72) wc.fillStyle = "#f59e0b";
+      else if (val >= 48) wc.fillStyle = "#38bdf8";
+      else wc.fillStyle = "#334155";
+      wc.fillRect(b * barW + 0.5, y, Math.max(1.2, barW - 1.2), bh);
+    }
+  } else {
+    wc.fillStyle = "rgba(51, 65, 85, 0.65)";
+    wc.fillRect(0, cssH / 2 - 1, cssW, 2);
+  }
+  wc.restore();
+
+  // Position dual-handle selection window
+  const leftFrac = (s - viewStart) / viewDur;
+  const rightFrac = (e - viewStart) / viewDur;
+  if (rightFrac < 0 || leftFrac > 1) {
+    box.style.display = "none";
+  } else {
+    box.style.display = "block";
+    const clL = Math.max(0, leftFrac);
+    const clR = Math.min(1, rightFrac);
+    box.style.left = `${(clL * 100).toFixed(3)}%`;
+    box.style.width = `${Math.max(2.5, (clR - clL) * 100).toFixed(3)}%`;
+  }
+
+  // Render clickable clip pins (#1..#6)
+  if (pins) {
+    pins.innerHTML = "";
+    ((currentJob && currentJob.clips) || []).forEach((c, idx) => {
+      const mid = (Number(c.start) + Number(c.end)) * 0.5;
+      if (mid < viewStart || mid > viewEnd) return;
+      const pin = document.createElement("button");
+      pin.type = "button";
+      pin.className = "act-pin" + (idx === activeClipIdx ? " active" : "");
+      pin.style.left = `${(((mid - viewStart) / viewDur) * 100).toFixed(2)}%`;
+      pin.textContent = String(idx + 1);
+      pin.title = `#${idx + 1} ${normalizeMultilineText(c.act_name || c.title || "", true)} (${fmtTime(c.start)}~${fmtTime(c.end)})`;
+      pin.onpointerdown = (ev) => ev.stopPropagation();
+      pin.onclick = (ev) => { ev.stopPropagation(); selectClip(idx); };
+      pins.appendChild(pin);
+    });
+  }
+
+  updateRangePlayhead(videoEl.src ? videoEl.currentTime : s);
+}
+
+function setTimelineZoom(action, anchorFrac = 0.5) {
+  const total = Math.max(1, Number(fullVideoDuration) || 60);
+  const { viewStart, viewDur } = getTimelineViewBounds();
+  const anchorT = viewStart + Math.max(0, Math.min(1, anchorFrac)) * viewDur;
+
+  if (action === "full") {
+    timelineZoom = 1;
+    timelineViewStart = 0;
+  } else if (action === "clip") {
+    const s = Number(state.clipStart) || 0;
+    const e = Math.max(s + 1, Number(state.clipEnd) || s + 10);
+    const targetDur = Math.max(12, (e - s) * 2.5);
+    timelineZoom = Math.max(1, Math.min(24, total / targetDur));
+    const newDur = total / timelineZoom;
+    timelineViewStart = Math.max(0, Math.min(total - newDur, (s + e) * 0.5 - newDur * 0.5));
+  } else if (action === "in") {
+    timelineZoom = Math.min(24, timelineZoom * 1.8);
+    const newDur = total / timelineZoom;
+    timelineViewStart = Math.max(0, Math.min(total - newDur, anchorT - anchorFrac * newDur));
+  } else if (action === "out") {
+    timelineZoom = Math.max(1, timelineZoom / 1.8);
+    const newDur = total / timelineZoom;
+    timelineViewStart = Math.max(0, Math.min(total - newDur, anchorT - anchorFrac * newDur));
+  }
+  renderFullRangeSlider();
+}
+
+function setClipStartFromPlayhead() {
+  if (!videoEl.src) return showToast("먼저 1번 탭에서 영상을 불러와 주세요.", true);
+  const t = Number(Math.max(0, videoEl.currentTime || 0).toFixed(1));
+  state.clipStart = t;
+  if (Number(state.clipEnd) <= t + 1) {
+    state.clipEnd = Number(Math.min(fullVideoDuration, t + 10).toFixed(1));
+  }
+  isScoutingOutsideClip = false;
+  syncInputsFromState();
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+  showToast(`시작 시점 지정: ${fmtTime(state.clipStart)}`);
+}
+
+function setClipEndFromPlayhead() {
+  if (!videoEl.src) return showToast("먼저 1번 탭에서 영상을 불러와 주세요.", true);
+  const t = Number(Math.max(1, videoEl.currentTime || 0).toFixed(1));
+  state.clipEnd = t;
+  if (Number(state.clipStart) >= t - 1) {
+    state.clipStart = Number(Math.max(0, t - 10).toFixed(1));
+  }
+  isScoutingOutsideClip = false;
+  syncInputsFromState();
+  renderCanvas();
+  saveDraftState();
+  commitHistory();
+  showToast(`종료 시점 지정: ${fmtTime(state.clipEnd)}`);
+}
+
+let _rangeDragBound = false;
+function bindFullRangeSlider() {
+  if (_rangeDragBound) return;
+  const track = document.getElementById("fullRangeTrack");
+  const handleS = document.getElementById("rangeHandleStart");
+  const handleE = document.getElementById("rangeHandleEnd");
+  const box = document.getElementById("rangeSelectionBox");
+  if (!track || !handleS || !handleE || !box) return;
+  _rangeDragBound = true;
+
+  let dragMode = null; // "start" | "end" | "move" | "scout"
+  let startClientX = 0;
+  let origStart = 0;
+  let origEnd = 60;
+  let changed = false;
+
+  const clientXToSec = (cx) => {
+    const rect = track.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (cx - rect.left) / Math.max(1, rect.width)));
+    const { viewStart, viewDur } = getTimelineViewBounds();
+    return viewStart + frac * viewDur;
+  };
+
+  track.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;
+    if (ev.target === handleS) {
+      dragMode = "start";
+      handleS.classList.add("dragging");
+    } else if (ev.target === handleE) {
+      dragMode = "end";
+      handleE.classList.add("dragging");
+    } else if (ev.target === box) {
+      dragMode = "move";
+    } else {
+      dragMode = "scout";
+    }
+    startClientX = ev.clientX;
+    origStart = Number(state.clipStart) || 0;
+    origEnd = Math.max(origStart + 1, Number(state.clipEnd) || origStart + 10);
+    changed = false;
+    track.setPointerCapture(ev.pointerId);
+
+    if (dragMode === "scout") {
+      const t = Number(Math.max(0, Math.min(fullVideoDuration, clientXToSec(ev.clientX))).toFixed(1));
+      isScoutingOutsideClip = t < origStart || t > origEnd;
+      if (videoEl.src) seekToSec(t);
+      updateRangePlayhead(t);
+      const ro = document.getElementById("timeReadout");
+      if (ro) ro.textContent = `${fmtTime(t)} / ${fmtTime(isScoutingOutsideClip ? fullVideoDuration : origEnd)}`;
+    }
+  });
+
+  track.addEventListener("pointermove", (ev) => {
+    if (!dragMode) return;
+    const rect = track.getBoundingClientRect();
+    const { viewDur } = getTimelineViewBounds();
+    const dt = ((ev.clientX - startClientX) / Math.max(1, rect.width)) * viewDur;
+
+    if (dragMode === "start") {
+      const ns = Math.max(0, Math.min(origEnd - 1, origStart + dt));
+      state.clipStart = Number(ns.toFixed(1));
+      isScoutingOutsideClip = false;
+      changed = true;
+      syncInputsFromState();
+      if (videoEl.src) seekToSec(state.clipStart);
+    } else if (dragMode === "end") {
+      const ne = Math.max(origStart + 1, Math.min(fullVideoDuration, origEnd + dt));
+      state.clipEnd = Number(ne.toFixed(1));
+      isScoutingOutsideClip = false;
+      changed = true;
+      syncInputsFromState();
+      if (videoEl.src) seekToSec(state.clipEnd);
+    } else if (dragMode === "move") {
+      const dur = origEnd - origStart;
+      const ns = Math.max(0, Math.min(Math.max(0, fullVideoDuration - dur), origStart + dt));
+      state.clipStart = Number(ns.toFixed(1));
+      state.clipEnd = Number((ns + dur).toFixed(1));
+      isScoutingOutsideClip = false;
+      changed = true;
+      syncInputsFromState();
+      if (videoEl.src) seekToSec(state.clipStart);
+    } else if (dragMode === "scout") {
+      const t = Number(Math.max(0, Math.min(fullVideoDuration, clientXToSec(ev.clientX))).toFixed(1));
+      isScoutingOutsideClip = t < origStart || t > origEnd;
+      if (videoEl.src) seekToSec(t);
+      updateRangePlayhead(t);
+    }
+  });
+
+  const endDrag = () => {
+    if (!dragMode) return;
+    handleS.classList.remove("dragging");
+    handleE.classList.remove("dragging");
+    const wasRange = changed;
+    dragMode = null;
+    if (wasRange) {
+      saveDraftState();
+      commitHistory();
+    }
+  };
+  track.addEventListener("pointerup", endDrag);
+  track.addEventListener("pointercancel", endDrag);
+
+  track.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const rect = track.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+    setTimelineZoom(ev.deltaY < 0 ? "in" : "out", frac);
+  }, { passive: false });
+}
+
 function loadJobIntoEditor(job) {
   pausePreviewPlay();
   currentJob = job;
   thumbTimeSec = null;
+  timelineZoom = 1;
+  timelineViewStart = 0;
+  isScoutingOutsideClip = false;
+  activeClipIdx = -1;
+
+  const cleanJobTitle = normalizeMultilineText(job.video_title || "설교 영상", true);
   document.getElementById("thumbTimeInfo").textContent = "기본 (1.5초)";
-  document.getElementById("currentJobTitle").textContent = job.video_title || "설교 영상";
+  document.getElementById("currentJobTitle").textContent = cleanJobTitle;
+
+  // Estimate full duration immediately before metadata arrives
+  const maxClipEnd = (job.clips || []).reduce((mx, c) => Math.max(mx, Number(c.end) || 0), 60);
+  fullVideoDuration = Math.max(1, Number(job.duration_sec) || Number(job.timeline_profile?.duration_sec) || maxClipEnd);
+  timelineWaveform = Array.isArray(job.timeline_profile?.waveform) ? job.timeline_profile.waveform : [];
+  timelineActs = Array.isArray(job.acts) && job.acts.length
+    ? job.acts
+    : (Array.isArray(job.timeline_profile?.acts) ? job.timeline_profile.acts : []);
 
   const srcUrl = `/api/jobs/${encodeURIComponent(job.job_id)}/source`;
   videoEl.src = srcUrl;
   videoBgEl.src = srcUrl;
 
-  document.getElementById("metaDate").value = job.sermon_date || "";
-  document.getElementById("metaScripture").value = job.scripture || "";
-  document.getElementById("metaSermonTitle").value = job.sermon_title || job.video_title || "";
+  document.getElementById("metaDate").value = normalizeMultilineText(job.sermon_date || "", true);
+  document.getElementById("metaScripture").value = normalizeMultilineText(job.scripture || "", true);
+  document.getElementById("metaSermonTitle").value = normalizeMultilineText(job.sermon_title || cleanJobTitle, true);
   document.getElementById("metaChurchPastor").value = [job.church_name, job.pastor_name].filter(Boolean).join(" · ");
   composeFooter();
+
+  renderActChapterStrip();
+  renderFullRangeSlider();
+
+  // Lazily fetch audio waveform & acts for older jobs missing timeline_profile
+  if (!timelineWaveform.length && job.job_id) {
+    const reqJobId = job.job_id;
+    fetch(`/api/jobs/${encodeURIComponent(reqJobId)}/timeline`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((tp) => {
+        if (!tp || currentJob?.job_id !== reqJobId) return;
+        if (tp.duration_sec) fullVideoDuration = Math.max(fullVideoDuration, Number(tp.duration_sec));
+        if (Array.isArray(tp.waveform)) timelineWaveform = tp.waveform;
+        if (Array.isArray(tp.acts) && tp.acts.length) timelineActs = tp.acts;
+        renderActChapterStrip();
+        renderFullRangeSlider();
+      })
+      .catch(() => {});
+  }
 
   const list = document.getElementById("clipList");
   list.innerHTML = "";
   (job.clips || []).forEach((c, idx) => {
+    c.title = normalizeMultilineText(c.title || "", false);
+    c.badge = normalizeMultilineText(c.badge || "", true);
+    c.reason = normalizeMultilineText(c.reason || "", true);
+    c.act_name = normalizeMultilineText(c.act_name || "", true);
+
     const card = document.createElement("div");
     card.className = "clip-card";
     card.id = `clip-card-${idx}`;
+    const actTag = c.act_name ? ` · ${escapeHtml(c.act_name)}` : "";
+    const presetHtml = c.recommended_preset
+      ? `<div class="clip-preset-row">
+           <span class="clip-preset-pill" title="${escapeHtml(c.preset_reason || "")}">🎨 추천: ${escapeHtml(c.preset_label || c.recommended_preset)}</span>
+           <button type="button" class="clip-preset-apply-btn">프리셋 적용</button>
+         </div>`
+      : "";
     card.innerHTML = `
       <div class="c-top">
-        <span>추천 #${idx + 1} · ${fmtTime(c.start)} ~ ${fmtTime(c.end)}</span>
+        <span>추천 #${idx + 1}${actTag} · ${fmtTime(c.start)} ~ ${fmtTime(c.end)}</span>
         <strong>${Math.round(c.end - c.start)}초</strong>
       </div>
-      <div class="c-ttl">${escapeHtml((c.title || "").replace(/\{[^}]+\}/g, "").replace(/\n/g, " "))}</div>
-      <div class="c-rsn">${escapeHtml(c.badge || "")}${c.reason ? " · " + escapeHtml(c.reason) : ""}</div>`;
+      <div class="c-ttl">${escapeHtml(c.title.replace(/\{[^}]+\}/g, "").replace(/\n/g, " "))}</div>
+      <div class="c-rsn">${escapeHtml(c.badge)}${c.reason ? " · " + escapeHtml(c.reason) : ""}</div>
+      ${presetHtml}`;
+    const applyBtn = card.querySelector(".clip-preset-apply-btn");
+    if (applyBtn) {
+      applyBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        applyPresetById(c.recommended_preset, c.preset_reason || "", false);
+      };
+    }
     card.onclick = () => selectClip(idx);
     list.appendChild(card);
   });
@@ -3246,34 +3724,59 @@ function composeFooter() {
 
 function selectClip(idx) {
   pausePreviewPlay();
+  activeClipIdx = idx;
+  isScoutingOutsideClip = false;
   document.querySelectorAll(".clip-card").forEach((el) => el.classList.remove("active"));
   document.getElementById(`clip-card-${idx}`)?.classList.add("active");
   const c = currentJob.clips[idx];
   state.clipStart = Number(c.start);
   state.clipEnd = Number(c.end);
-  if (state.layout === "split" && currentJob.scripture) {
-    state.badgeText = currentJob.scripture;
+  if (state.layout === "split" && currentJob.scripture && studioMode === "sermon") {
+    state.badgeText = normalizeMultilineText(currentJob.scripture, true);
   } else {
-    state.badgeText = c.badge || "";
+    state.badgeText = normalizeMultilineText(c.badge || "", true);
   }
-  state.mainTitle = c.title || "";
+  state.mainTitle = normalizeMultilineText(c.title || "", false);
+
+  // Auto-apply recommended preset when enabled
+  const autoPresetChk = document.getElementById("autoApplyRecPreset");
+  let appliedLabel = "";
+  if (autoPresetChk && autoPresetChk.checked && c.recommended_preset) {
+    if (applyPresetById(c.recommended_preset, c.preset_reason || "", true)) {
+      appliedLabel = c.preset_label || c.recommended_preset;
+    }
+  }
+
   currentSubs = JSON.parse(JSON.stringify(c.subtitles || []));
   activeSubIdx = 0;
-  if (!currentSubs.length) syncSubtitlesFromRange();
+  if (!currentSubs.length && (currentJob.segments || []).length) syncSubtitlesFromRange();
   else renderSubEditor();
 
   syncInputsFromState();
   if (videoEl.readyState >= 1) seekToSec(state.clipStart);
   else videoEl.addEventListener("loadedmetadata", () => seekToSec(state.clipStart), { once: true });
-  renderCanvas();
+  loadFontsAndRender();
+  renderFullRangeSlider();
   saveDraftState();
   commitHistory();
+  if (appliedLabel) {
+    showToast(`추천 프리셋 "${appliedLabel}" 자동 적용됨`);
+  }
 }
 
 function nudgeTime(key, delta) {
-  state[key] = Math.max(0, Number((Number(state[key] || 0) + delta).toFixed(1)));
+  isScoutingOutsideClip = false;
+  const maxVal = fullVideoDuration > 0 ? fullVideoDuration : 99999;
+  const next = Math.max(0, Math.min(maxVal, Number((Number(state[key] || 0) + delta).toFixed(1))));
+  state[key] = next;
+  if (key === "clipStart" && Number(state.clipEnd) <= next + 1) {
+    state.clipEnd = Number(Math.min(maxVal, next + 1).toFixed(1));
+  } else if (key === "clipEnd" && Number(state.clipStart) >= next - 1) {
+    state.clipStart = Number(Math.max(0, next - 1).toFixed(1));
+  }
   syncInputsFromState();
   if (key === "clipStart") seekToSec(state.clipStart);
+  else if (key === "clipEnd") seekToSec(state.clipEnd);
   saveDraftState();
   commitHistory();
 }
@@ -3907,6 +4410,7 @@ function switchStudioMode(mode, saveCurrent = true) {
   renderOverlayList();
   renderOverlayEditor();
   renderTimelineMarkers();
+  renderFullRangeSlider();
   loadLogoImageFromState();
   loadFontsAndRender();
 
@@ -4461,6 +4965,7 @@ function bindOverlayEditorControls() {
 async function init() {
   bindControls();
   bindOverlayEditorControls();
+  bindFullRangeSlider();
 
   // Hydrate active studio mode workspace (sermon | worship | event)
   const ws = loadModeWorkspace(studioMode);
@@ -4481,6 +4986,7 @@ async function init() {
   renderOverlayList();
   renderOverlayEditor();
   renderTimelineMarkers();
+  renderFullRangeSlider();
   loadLogoImageFromState();
   loadFontsAndRender();
   commitHistory();

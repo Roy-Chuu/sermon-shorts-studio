@@ -12,9 +12,9 @@
 
 | 운영체제 | 내려받을 파일 | 대상 기기 |
 | --- | --- | --- |
-| **Windows** | `SermonShortsStudio_v4.2.0_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
-| **macOS (최신 맥)** | `SermonShortsStudio_v4.2.0_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
-| **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.2.0_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
+| **Windows** | `SermonShortsStudio_v4.3.0_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
+| **macOS (최신 맥)** | `SermonShortsStudio_v4.3.0_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
+| **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.3.0_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
 
 > **내 Mac 확인법**: 화면 왼쪽 위 ** → 이 Mac에 관하여**에서 **칩(Apple M1~M4)**이면 `AppleSilicon_arm64.dmg`, **프로세서(Intel)**이면 `Intel_x86_64.dmg`를 선택하세요.
 
@@ -27,16 +27,24 @@
 
 ---
 
-## ✨ v4.2.0 핵심 기능
+## ✨ v4.3.0 핵심 기능
 
-1. **중간 삽입 스튜디오 (`5. 삽입` 탭) — 말씀 카드 & 원하는 이미지 크기 조절**
+1. **멀티모달 오디오+장면 하이라이트 엔진 & 자동 프리셋 (`찬양·워십` / `행사·공연` 전용)**
+   - **영상 전체 0%→100% 스캔**: 오디오 에너지·고주파(박수/환호/비트) 파형 분석 + 타임스탬프 스토리보드 시트(최대 48장) + Gemini 멀티모달 감독 분석으로 초반·중반·후반·**피날레 무대까지** 놓치지 않고 5~6개 하이라이트와 무대 순서(Acts)를 파악합니다.
+   - **API 키 없이도 동작하는 로컬 오디오 에너지 탐색**: `skip_ai` 또는 API 키 미설정 시에도 전체 구간 에너지 피크(피날레 포함)를 자동 발굴합니다.
+   - **구간별 최적 프리셋 자동 추천·적용**: 각 무대/찬양 분위기에 어울리는 프리셋(예: 청년부 랩·댄스→`행사·청년부 팝`, 합창·성가대→`클래식 음악회·성가대`, 라이브 워십→`라이브 무대 글로우`)을 추천하고 선택 시 자동 적용할 수 있습니다.
+   - **제목 줄바꿈 버그 완전 수정 & 자동 너비 맞춤**: `\n` / `/n` 이스케이프 글자가 화면에 노출되지 않고 실제 줄바꿈으로 정규화되며, 긴 제목은 안전 폭(`992px`) 안에서 자동 축소됩니다.
+
+2. **전체 영상 오디오 파형 & 양방향 구간 슬라이더**
+   - 플레이어 하단에 **전체 영상 에너지 파형 바**(고에너지 피크 강조) + **좌/우 드래그 핸들** + **구간 통째로 이동** + **줌(`전체`/`구간확대`/휠)** + **순서/추천 클립 핀 클릭 이동** + **`I`/`O` 시작·종료 단축키**를 제공합니다.
+
+3. **중간 삽입 스튜디오 (`5. 삽입` 탭) — 말씀 카드 & 원하는 이미지 크기 조절**
    - 영상 중간 원하는 시간대에 **화면 전체를 덮는 성경 말씀 카드** 삽입 (`전체 다크`, `따뜻한 양피지`, `중앙 액자 카드`, `영상 영역 덮기`, `자유 배치 투명 카드` 5종 + 부분 강조 태그 툴바 + 14종 무료 서체)
    - 원하는 **PNG/JPG/WEBP 이미지** 업로드·보관함 관리 및 특정 시간대 배치, 캔버스 **드래그 이동(중앙 자석 스냅) · 우하단 핸들 크기 조절 · 투명도 · 모서리 · 테두리 · 그림자 · 배경 가림막** 지원
    - `자막 위/아래` 레이어 순서, 부드러운 알파 페이드 인·아웃, 해당 구간 일반 자막 자동 숨김, 플레이어 하단 컬러 구간 마커
 
-2. **상단 멀티 모드 탭 (`✝ 설교 쇼츠` / `🎸 찬양·워십` / `🎉 행사·공연`)**
+4. **상단 멀티 모드 탭 (`✝ 설교 쇼츠` / `🎸 찬양·워십` / `🎉 행사·공연`)**
    - 모드별 **독립 작업 공간 자동 저장**, 맞춤 UI 라벨, 전용 프리셋 **총 18종**(설교 8종 · 찬양·워십 5종 · 행사·공연 5종), 모드별 Gemini AI 추천 프롬프트 분리
-   - **AI 음성분석 생략 · 바로 구간 편집 모드**: API 키 없이도 찬양팀·성탄 행사 등 원음 중심 영상을 즉시 편집 가능 (나중에 언제든 **[AI분석]** 버튼으로 전환)
    - **가사/자막 일괄 입력**: 여러 줄 가사나 멘트를 붙여넣어 현재 구간에 균등 자동 배분
 
 3. **높은 자유도의 Canvas WYSIWYG 다크 스튜디오**
@@ -95,9 +103,9 @@
 - **macOS / Linux**: `chmod +x run.sh && ./run.sh`
 
 ### 설치 파일 직접 빌드
-- **Windows**: `scripts\build_win.bat` (Inno Setup 6 설치 시 `release\SermonShortsStudio_v4.2.0_Windows_Setup.exe` 생성)
+- **Windows**: `scripts\build_win.bat` (Inno Setup 6 설치 시 `release\SermonShortsStudio_v4.3.0_Windows_Setup.exe` 생성)
 - **macOS**: `chmod +x scripts/build_mac.sh && ./scripts/build_mac.sh`
-- **GitHub Actions 자동 빌드**: GitHub **Actions → Build Windows & macOS Installers → Run workflow** 또는 `git tag v4.2.0 && git push origin v4.2.0`
+- **GitHub Actions 자동 빌드**: GitHub **Actions → Build Windows & macOS Installers → Run workflow** 또는 `git tag v4.3.0 && git push origin v4.3.0`
 
 ---
 

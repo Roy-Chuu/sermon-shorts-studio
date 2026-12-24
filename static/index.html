@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>설교 숏츠 스튜디오 v4.2</title>
+  <title>설교 숏츠 스튜디오 v4.3</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232e4a72'/%3E%3Crect x='27' y='12' width='10' height='40' rx='2' fill='%23f3c84b'/%3E%3Crect x='17' y='22' width='30' height='9' rx='2' fill='%23f3c84b'/%3E%3C/svg%3E" />
   <!-- 상업적 무료 웹폰트 (Google Fonts OFL) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,7 +17,7 @@
   <!-- ================= 좌측 통합 설정 사이드바 ================= -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h1>✝ 설교 숏츠 스튜디오 <span class="ver-tag" id="appVersionTag">v4.2.0</span></h1>
+      <h1>✝ 설교 숏츠 스튜디오 <span class="ver-tag" id="appVersionTag">v4.3.0</span></h1>
       <span class="badge-spec">1080×1920 WYSIWYG</span>
     </div>
 
@@ -112,7 +112,7 @@
 
           <label class="chk" style="white-space:normal; line-height:1.35;">
             <input type="checkbox" id="skipAiAnalyze" />
-            <span>AI 음성분석 생략 · 바로 구간 편집 (찬양·행사 빠른 작업 / API 키 불필요)</span>
+            <span>API 키 없이 빠른 오디오 에너지 탐색만 실행 (전체 구간 피크 자동 탐색)</span>
           </label>
 
           <button class="btn btn-primary" type="button" id="analyzeBtn" onclick="startAnalyze()">
@@ -147,6 +147,11 @@
             <span id="clipListTitle">✨ AI 추천 하이라이트 5구간</span>
             <span id="durBadge" class="val-hint">구간 선택 대기</span>
           </div>
+          <label class="chk" style="font-size:11px; margin-bottom:2px;">
+            <input type="checkbox" id="autoApplyRecPreset" checked />
+            <span>구간 선택 시 AI 추천 프리셋 자동 적용</span>
+          </label>
+          <div id="actChapterStrip" class="act-chapter-strip" style="display:none;"></div>
           <div id="clipList" class="clip-list">
             <div class="hint-box">영상을 분석하거나 위 목록에서 작업을 불러오면 구간이 표시됩니다.</div>
           </div>
@@ -154,22 +159,22 @@
           <div class="row-2" style="margin-top:4px;">
             <div class="field-group">
               <label>시작 초 <span class="val-hint" id="startFmt">00:00</span></label>
-              <div style="display:flex; gap:3px;">
+              <div style="display:flex; gap:2px;">
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipStart', -5)">-5</button>
                 <button class="btn btn-xs" type="button" onclick="nudgeTime('clipStart', -1)">-1</button>
-                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipStart', -0.1)">-.1</button>
                 <input type="number" step="0.1" id="clipStart" value="0" />
-                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipStart', 0.1)">+.1</button>
                 <button class="btn btn-xs" type="button" onclick="nudgeTime('clipStart', 1)">+1</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipStart', 5)">+5</button>
               </div>
             </div>
             <div class="field-group">
               <label>종료 초 <span class="val-hint" id="endFmt">01:00</span></label>
-              <div style="display:flex; gap:3px;">
+              <div style="display:flex; gap:2px;">
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipEnd', -5)">-5</button>
                 <button class="btn btn-xs" type="button" onclick="nudgeTime('clipEnd', -1)">-1</button>
-                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipEnd', -0.1)">-.1</button>
                 <input type="number" step="0.1" id="clipEnd" value="60" />
-                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipEnd', 0.1)">+.1</button>
                 <button class="btn btn-xs" type="button" onclick="nudgeTime('clipEnd', 1)">+1</button>
+                <button class="btn btn-xs" type="button" onclick="nudgeTime('clipEnd', 5)">+5</button>
               </div>
             </div>
           </div>
@@ -1180,8 +1185,38 @@
 
       <div class="player-bar">
         <button class="btn btn-xs btn-emerald" type="button" id="playToggleBtn" onclick="togglePreviewPlay()">▶ 미리 재생</button>
+        <button class="btn btn-xs" type="button" onclick="setClipStartFromPlayhead()" title="현재 시점을 시작점으로 지정 (단축키 I)">⟪ 시작(I)</button>
+        <button class="btn btn-xs" type="button" onclick="setClipEndFromPlayhead()" title="현재 시점을 종료점으로 지정 (단축키 O)">종료(O) ⟫</button>
         <input type="range" id="clipScrubber" min="0" max="60" step="0.1" value="0" />
         <span class="time-readout" id="timeReadout">00:00 / 01:00</span>
+      </div>
+      <div class="full-range-dock" id="fullRangeDock">
+        <div class="full-range-head">
+          <div class="full-range-meta">
+            <span>전체 영상 구간 슬라이더</span>
+            <span id="fullDurReadout" class="val-hint">01:00</span>
+            <span id="rangeSummaryReadout" class="rng-badge">00:00 ~ 01:00 (60초)</span>
+          </div>
+          <div class="full-range-zoom">
+            <button class="btn btn-xs" type="button" onclick="setTimelineZoom('full')" title="전체 영상 보기">전체</button>
+            <button class="btn btn-xs" type="button" onclick="setTimelineZoom('clip')" title="현재 선택 구간 확대">구간확대</button>
+            <button class="btn btn-xs" type="button" onclick="setTimelineZoom('out')" title="축소">－</button>
+            <button class="btn btn-xs" type="button" onclick="setTimelineZoom('in')" title="확대">＋</button>
+          </div>
+        </div>
+        <div class="full-range-track" id="fullRangeTrack">
+          <canvas id="energyWaveCanvas" width="480" height="44"></canvas>
+          <div class="timeline-act-pins" id="timelineActPins"></div>
+          <div class="range-selection-box" id="rangeSelectionBox" title="드래그해 구간 전체 이동">
+            <div class="range-handle left" id="rangeHandleStart" title="드래그하여 시작 시점 조절"></div>
+            <div class="range-handle right" id="rangeHandleEnd" title="드래그하여 종료 시점 조절"></div>
+          </div>
+          <div class="range-playhead" id="rangePlayhead"></div>
+        </div>
+        <div class="full-range-hint">
+          <span>파형 클릭=탐색 · 파란 구간/양끝 핸들 드래그=시작·종료 조절</span>
+          <span>단축키: I / O</span>
+        </div>
       </div>
       <div class="timeline-markers" id="timelineMarkers" title="중간 삽입 구간 표시 (클릭 시 해당 시점으로 이동)"></div>
 
@@ -1357,7 +1392,7 @@
           <div class="card">
             <div class="card-title">
               <span>🔄 설교 숏츠 스튜디오 업데이트 확인</span>
-              <span class="ver-tag" id="updCurrentVerBadge">현재 v4.2.0</span>
+              <span class="ver-tag" id="updCurrentVerBadge">현재 v4.3.0</span>
             </div>
             <div id="updStatusBox" style="font-size:12.5px; color:#e2e8f0; line-height:1.5;">
               [지금 업데이트 확인]을 누르면 공식 GitHub Releases에서 최신 버전을 조회합니다.

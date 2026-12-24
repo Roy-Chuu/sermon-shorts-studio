@@ -54,10 +54,17 @@ from config_manager import (
     save_config,
     test_api_keys,
 )
+from media_analyzer import (
+    analyze_audio_timeline,
+    analyze_multimodal_highlights,
+    compact_timeline_profile,
+    discover_energy_clips,
+)
 from stt_ai import (
     build_stt_prompt_hint,
     build_timed_captions,
     extract_youtube_id,
+    normalize_multiline_text,
     recommend_clips_with_gemini,
     transcribe_gemini_solo,
     transcribe_groq,
@@ -628,6 +635,34 @@ def get_job_source(job_id: str):
     return FileResponse(path, media_type="video/mp4")
 
 
+@app.get("/api/jobs/{job_id}/timeline")
+def get_job_timeline(job_id: str):
+    job_dir = safe_resolve(JOBS_DIR, job_id)
+    meta = job_dir / "job.json"
+    source_mp4 = job_dir / "source.mp4"
+    if not meta.exists() or not source_mp4.exists():
+        raise HTTPException(404, "작업 또는 원본 영상 파일을 찾을 수 없습니다.")
+    data = json.loads(meta.read_text(encoding="utf-8"))
+    tp = data.get("timeline_profile")
+    if isinstance(tp, dict) and tp.get("waveform"):
+        return {
+            "duration_sec": tp.get("duration_sec") or data.get("duration_sec") or 0,
+            "waveform": tp.get("waveform") or [],
+            "acts": data.get("acts") or tp.get("acts") or [],
+        }
+    full_tp = analyze_audio_timeline(source_mp4)
+    compact = compact_timeline_profile(full_tp)
+    data["timeline_profile"] = compact
+    if not data.get("acts"):
+        data["acts"] = compact["acts"]
+    meta.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {
+        "duration_sec": compact["duration_sec"],
+        "waveform": compact["waveform"],
+        "acts": data["acts"],
+    }
+
+
 @app.delete("/api/jobs/{job_id}")
 def delete_job(job_id: str):
     job_dir = safe_resolve(JOBS_DIR, job_id)
@@ -648,43 +683,43 @@ def _build_direct_edit_job(
     url: str = "",
     youtube_id: Optional[str] = None,
     studio_mode: str = "sermon",
+    min_sec: int = 40,
+    progress_cb=None,
 ) -> dict:
-    total_dur = probe_duration(source_mp4)
-    clip_end = round(min(float(max_sec or 60), max(2.0, total_dur or 60.0)), 1)
-    if studio_mode == "worship":
-        default_badge = "찬양·워십"
-    elif studio_mode == "event":
-        default_badge = "행사·공연"
-    else:
-        default_badge = ""
+    clean_title = normalize_multiline_text(video_title, single_line=True) or "영상"
+    full_tp = analyze_audio_timeline(source_mp4, progress_cb=progress_cb)
+    total_dur = float(full_tp.get("duration_sec") or probe_duration(source_mp4) or 0.0)
+    discovered = discover_energy_clips(
+        full_tp,
+        studio_mode=studio_mode,
+        min_sec=min_sec,
+        max_sec=max_sec,
+        max_clips=6,
+        video_title=clean_title,
+    )
+    compact_tp = compact_timeline_profile(full_tp)
     job_data = {
         "job_id": job_id,
         "url": url,
         "youtube_id": youtube_id,
-        "video_title": video_title,
+        "video_title": clean_title,
         "duration_sec": round(total_dur, 1),
         "sermon_date": "",
         "scripture": "",
-        "sermon_title": video_title,
+        "sermon_title": clean_title,
         "church_name": church_name,
         "pastor_name": pastor_name,
-        "stt_engine": "direct",
-        "model_used": "none",
+        "stt_engine": "energy",
+        "analysis_engine": "energy",
+        "model_used": "local-energy",
         "applied_corrections": 0,
         "studio_mode": studio_mode,
         "skip_ai": True,
         "segments": [],
         "words": [],
-        "clips": [{
-            "badge": default_badge,
-            "title": video_title,
-            "reason": "빠른 직접 편집 모드 (AI 분석 생략)",
-            "start": 0.0,
-            "end": clip_end,
-            "start_seg_id": 0,
-            "end_seg_id": 0,
-            "subtitles": [],
-        }],
+        "acts": compact_tp["acts"],
+        "timeline_profile": compact_tp,
+        "clips": discovered,
     }
     (job_dir / "job.json").write_text(json.dumps(job_data, ensure_ascii=False, indent=2), encoding="utf-8")
     return job_data
@@ -704,6 +739,84 @@ def _extract_audio_and_transcribe(
     job_id: str = "",
     studio_mode: str = "sermon",
 ) -> dict:
+    clean_title = normalize_multiline_text(video_title, single_line=True) or "영상"
+    cfg = load_config()
+    mode = (studio_mode or "sermon").strip().lower()
+
+    # Worship & Event modes use dedicated Multimodal Audio-Visual Highlight Director
+    if mode in ("worship", "event"):
+        has_gemini = bool((cfg.get("gemini_api_key") or "").strip())
+        if not has_gemini:
+            set_progress(
+                task_id,
+                stage="2/2 로컬 오디오 에너지 스캔",
+                percent=60,
+                eta_sec=8,
+                message="Gemini API 키 미설정 → 로컬 오디오 에너지 전체 스캔으로 전환합니다...",
+            )
+            return _build_direct_edit_job(
+                job_id=job_id,
+                job_dir=job_dir,
+                source_mp4=source_mp4,
+                video_title=clean_title,
+                church_name=church_name,
+                pastor_name=pastor_name,
+                min_sec=min_sec,
+                max_sec=max_sec,
+                url=url,
+                youtube_id=youtube_id,
+                studio_mode=mode,
+            )
+
+        def _mm_cb(pct: float, msg: str):
+            mapped = 45.0 + (max(0.0, min(100.0, pct)) / 100.0) * 53.0
+            set_progress(task_id, stage="멀티모달 하이라이트 분석", percent=mapped, message=msg)
+
+        set_progress(
+            task_id,
+            stage="멀티모달 하이라이트 분석",
+            percent=46,
+            eta_sec=45,
+            message="전체 영상 오디오 파형·스토리보드·AI 감독 분석을 시작합니다...",
+        )
+        analysis = analyze_multimodal_highlights(
+            source_mp4=source_mp4,
+            video_title=clean_title,
+            studio_mode=mode,
+            min_sec=min_sec,
+            max_sec=max_sec,
+            church_name=church_name,
+            pastor_name=pastor_name,
+            progress_cb=_mm_cb,
+        )
+        total_dur = float(analysis.get("timeline_profile", {}).get("duration_sec") or probe_duration(source_mp4) or 0.0)
+        job_data = {
+            "job_id": job_id,
+            "url": url,
+            "youtube_id": youtube_id,
+            "video_title": clean_title,
+            "duration_sec": round(total_dur, 1),
+            "sermon_date": analysis["sermon_date"],
+            "scripture": analysis["scripture"],
+            "sermon_title": analysis["sermon_title"],
+            "church_name": church_name,
+            "pastor_name": pastor_name,
+            "stt_engine": resolve_stt_engine(cfg),
+            "analysis_engine": "multimodal",
+            "model_used": analysis["model_used"],
+            "applied_corrections": analysis["applied_corrections"],
+            "studio_mode": mode,
+            "skip_ai": False,
+            "segments": analysis["segments"],
+            "words": analysis.get("words") or [],
+            "acts": analysis.get("acts") or [],
+            "timeline_profile": analysis.get("timeline_profile") or {},
+            "clips": analysis["clips"],
+        }
+        (job_dir / "job.json").write_text(json.dumps(job_data, ensure_ascii=False, indent=2), encoding="utf-8")
+        return job_data
+
+    # Sermon mode: full STT + Gemini highlight selection + sparse proofreading + audio waveform profile
     audio_mp3 = job_dir / "audio_stt.mp3"
     total_dur = probe_duration(source_mp4)
     ffmpeg_bin = get_ffmpeg_bin()
@@ -722,9 +835,8 @@ def _extract_audio_and_transcribe(
     else:
         set_progress(task_id, stage="2/4 음성 재사용", percent=50, eta_sec=25, message="기존 추출 음성을 재사용합니다...")
 
-    cfg = load_config()
     stt_mode = resolve_stt_engine(cfg)
-    prompt_hint = build_stt_prompt_hint(video_title, church_name, pastor_name)
+    prompt_hint = build_stt_prompt_hint(clean_title, church_name, pastor_name)
     stt_cache_path = job_dir / "stt_cache.json"
 
     def _stt_cb(pct: float, msg: str):
@@ -751,20 +863,26 @@ def _extract_audio_and_transcribe(
 
     set_progress(task_id, stage="4/4 AI 하이라이트 추천 (Gemini)", percent=82, eta_sec=15, message="하이라이트 5구간 선별 및 자막 교정 중...")
     analysis = recommend_clips_with_gemini(
-        video_title=video_title,
+        video_title=clean_title,
         raw_segments=raw_segments,
         words=words,
         min_sec=min_sec,
         max_sec=max_sec,
         progress_cb=_hl_cb,
-        studio_mode=studio_mode,
+        studio_mode=mode,
     )
+
+    # Also compute lightweight waveform profile so sermon jobs get the full-video range slider immediately
+    try:
+        compact_tp = compact_timeline_profile(analyze_audio_timeline(source_mp4))
+    except Exception:
+        compact_tp = {}
 
     job_data = {
         "job_id": job_id,
         "url": url,
         "youtube_id": youtube_id,
-        "video_title": video_title,
+        "video_title": clean_title,
         "duration_sec": round(total_dur, 1),
         "sermon_date": analysis["sermon_date"],
         "scripture": analysis["scripture"],
@@ -772,12 +890,15 @@ def _extract_audio_and_transcribe(
         "church_name": church_name,
         "pastor_name": pastor_name,
         "stt_engine": stt_mode,
+        "analysis_engine": "stt_ai",
         "model_used": analysis["model_used"],
         "applied_corrections": analysis["applied_corrections"],
-        "studio_mode": studio_mode,
+        "studio_mode": mode,
         "skip_ai": False,
         "segments": analysis["segments"],
         "words": words,
+        "acts": compact_tp.get("acts") or [],
+        "timeline_profile": compact_tp,
         "clips": analysis["clips"],
     }
     (job_dir / "job.json").write_text(json.dumps(job_data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -799,8 +920,10 @@ def _run_analyze_job(task_id: str, req: AnalyzeRequest):
         existing_dir = _find_job_by_video_id(vid_id) if (req.reuse_existing and vid_id) else None
         if existing_dir:
             existing_data = json.loads((existing_dir / "job.json").read_text(encoding="utf-8"))
-            has_ai_segs = bool(existing_data.get("segments"))
-            if req.skip_ai or (not existing_data.get("skip_ai") and has_ai_segs):
+            same_mode = (existing_data.get("studio_mode") or "sermon") == req.studio_mode
+            has_ai_clips = (not existing_data.get("skip_ai")) and len(existing_data.get("clips") or []) >= 1
+            has_tp = isinstance(existing_data.get("timeline_profile"), dict) and bool(existing_data["timeline_profile"].get("waveform"))
+            if same_mode and ((req.skip_ai and has_tp) or (not req.skip_ai and has_ai_clips)):
                 set_progress(
                     task_id,
                     status="done",
@@ -811,11 +934,30 @@ def _run_analyze_job(task_id: str, req: AnalyzeRequest):
                     result=existing_data,
                 )
                 return
-            # Upgrade previously direct-edit cached source.mp4 with full AI analysis
+            # Reuse cached source.mp4 and run the requested mode's analysis cleanly
             job_dir = existing_dir
             job_id = job_dir.name
             source_mp4 = job_dir / "source.mp4"
-            video_title = str(existing_data.get("video_title") or "영상")
+            video_title = normalize_multiline_text(existing_data.get("video_title") or "영상", single_line=True)
+            if req.skip_ai:
+                set_progress(
+                    task_id,
+                    stage="오디오 에너지 탐색",
+                    percent=55,
+                    eta_sec=10,
+                    message="기존 다운로드 영상의 전체 오디오 에너지를 스캔 중...",
+                )
+                job_data = _build_direct_edit_job(
+                    job_id=job_id, job_dir=job_dir, source_mp4=source_mp4,
+                    video_title=video_title, church_name=req.church_name, pastor_name=req.pastor_name,
+                    min_sec=req.min_sec, max_sec=req.max_sec, url=req.url, youtube_id=vid_id, studio_mode=req.studio_mode,
+                )
+                set_progress(
+                    task_id, status="done", stage="완료", percent=100, eta_sec=0,
+                    message=f"전체 구간 오디오 에너지 탐색 완료! ({len(job_data['clips'])}개 구간)",
+                    result=job_data,
+                )
+                return
             set_progress(
                 task_id,
                 stage="1/4 다운로드 재사용",
@@ -829,9 +971,14 @@ def _run_analyze_job(task_id: str, req: AnalyzeRequest):
                 min_sec=req.min_sec, max_sec=req.max_sec, url=req.url, youtube_id=vid_id,
                 job_id=job_id, studio_mode=req.studio_mode,
             )
+            done_msg = (
+                f"멀티모달 분석 완료! ({len(job_data['clips'])}개 구간 · {len(job_data.get('acts') or [])}개 순서)"
+                if job_data.get("analysis_engine") == "multimodal"
+                else f"분석 완료! ({job_data['applied_corrections']}건 오타 교정됨)"
+            )
             set_progress(
                 task_id, status="done", stage="완료", percent=100, eta_sec=0,
-                message=f"분석 완료! ({job_data['applied_corrections']}건 오타 교정됨)",
+                message=done_msg,
                 result=job_data,
             )
             return
@@ -841,7 +988,7 @@ def _run_analyze_job(task_id: str, req: AnalyzeRequest):
             job_dir, dl_meta = partial
             job_id = job_dir.name
             source_mp4 = job_dir / "source.mp4"
-            video_title = str(dl_meta.get("video_title") or "영상")
+            video_title = normalize_multiline_text(dl_meta.get("video_title") or "영상", single_line=True)
             set_progress(
                 task_id,
                 stage="1/4 다운로드 재사용",
@@ -866,7 +1013,8 @@ def _run_analyze_job(task_id: str, req: AnalyzeRequest):
                 env=yt_env,
                 **subprocess_kwargs(),
             )
-            video_title = title_proc.stdout.strip().splitlines()[0] if title_proc.stdout.strip() else "영상"
+            raw_title = title_proc.stdout.strip().splitlines()[0] if title_proc.stdout.strip() else "영상"
+            video_title = normalize_multiline_text(raw_title, single_line=True) or "영상"
 
             set_progress(task_id, stage="1/4 유튜브 다운로드", percent=5, eta_sec=65, message=f"'{video_title}' 다운로드 시작...")
             dl_proc = subprocess.Popen(
@@ -914,11 +1062,11 @@ def _run_analyze_job(task_id: str, req: AnalyzeRequest):
             job_data = _build_direct_edit_job(
                 job_id=job_id, job_dir=job_dir, source_mp4=source_mp4,
                 video_title=video_title, church_name=req.church_name, pastor_name=req.pastor_name,
-                max_sec=req.max_sec, url=req.url, youtube_id=vid_id, studio_mode=req.studio_mode,
+                min_sec=req.min_sec, max_sec=req.max_sec, url=req.url, youtube_id=vid_id, studio_mode=req.studio_mode,
             )
             set_progress(
                 task_id, status="done", stage="완료", percent=100, eta_sec=0,
-                message="영상 준비 완료! (빠른 직접 편집 모드)",
+                message=f"전체 구간 오디오 에너지 탐색 완료! ({len(job_data['clips'])}개 구간)",
                 result=job_data,
             )
             return
@@ -929,9 +1077,14 @@ def _run_analyze_job(task_id: str, req: AnalyzeRequest):
             min_sec=req.min_sec, max_sec=req.max_sec, url=req.url, youtube_id=vid_id,
             job_id=job_id, studio_mode=req.studio_mode,
         )
+        done_msg = (
+            f"멀티모달 분석 완료! ({len(job_data['clips'])}개 구간 · {len(job_data.get('acts') or [])}개 순서)"
+            if job_data.get("analysis_engine") == "multimodal"
+            else f"분석 완료! ({job_data['applied_corrections']}건 오타 교정됨)"
+        )
         set_progress(
             task_id, status="done", stage="완료", percent=100, eta_sec=0,
-            message=f"분석 완료! ({job_data['applied_corrections']}건 오타 교정됨)",
+            message=done_msg,
             result=job_data,
         )
     except Exception as e:
@@ -972,8 +1125,8 @@ async def upload_local_video(
         while chunk := await file.read(1024 * 1024):
             out_f.write(chunk)
 
-    video_title = Path(file.filename or "로컬 영상").stem
-    init_msg = "빠른 직접 편집 준비 중..." if skip_ai else "영상 파일 분석을 시작합니다..."
+    video_title = normalize_multiline_text(Path(file.filename or "로컬 영상").stem, single_line=True) or "로컬 영상"
+    init_msg = "오디오 에너지 전체 스캔 준비 중..." if skip_ai else "영상 파일 분석을 시작합니다..."
     set_progress(tid, status="running", stage="업로드 완료", percent=42, eta_sec=5 if skip_ai else 45, message=init_msg)
 
     def _run():
@@ -992,9 +1145,9 @@ async def upload_local_video(
                 job_data = _build_direct_edit_job(
                     job_id=job_id, job_dir=job_dir, source_mp4=source_mp4,
                     video_title=video_title, church_name=church_name, pastor_name=pastor_name,
-                    max_sec=max_sec, url="", youtube_id=None, studio_mode=studio_mode,
+                    min_sec=min_sec, max_sec=max_sec, url="", youtube_id=None, studio_mode=studio_mode,
                 )
-                set_progress(tid, status="done", stage="완료", percent=100, eta_sec=0, message="로컬 영상 불러오기 완료! (직접 편집 모드)", result=job_data)
+                set_progress(tid, status="done", stage="완료", percent=100, eta_sec=0, message=f"로컬 영상 탐색 완료! ({len(job_data['clips'])}개 구간)", result=job_data)
                 return
 
             job_data = _extract_audio_and_transcribe(
@@ -1003,7 +1156,12 @@ async def upload_local_video(
                 min_sec=min_sec, max_sec=max_sec, url="", youtube_id=None,
                 job_id=job_id, studio_mode=studio_mode,
             )
-            set_progress(tid, status="done", stage="완료", percent=100, eta_sec=0, message="로컬 영상 분석 완료!", result=job_data)
+            done_msg = (
+                f"멀티모달 분석 완료! ({len(job_data['clips'])}개 구간)"
+                if job_data.get("analysis_engine") == "multimodal"
+                else "로컬 영상 분석 완료!"
+            )
+            set_progress(tid, status="done", stage="완료", percent=100, eta_sec=0, message=done_msg, result=job_data)
         except Exception as e:
             _set_task_error(tid, "분석", "분석 실패", e)
 
@@ -1013,22 +1171,24 @@ async def upload_local_video(
 
 @app.post("/api/jobs/{job_id}/reanalyze")
 def reanalyze_job(job_id: str, req: ReanalyzeRequest):
-    """Re-run Gemini highlight recommendation (or run full STT+AI if direct-cut job has no transcript yet)."""
+    """Re-run Gemini highlight recommendation (multimodal for worship/event, transcript-based for sermon)."""
     job_dir = safe_resolve(JOBS_DIR, job_id)
     meta = job_dir / "job.json"
     if not meta.exists():
         raise HTTPException(404, "작업 정보를 찾을 수 없습니다.")
 
     task_id = req.task_id.strip() or f"ra_{uuid.uuid4().hex[:10]}"
-    set_progress(task_id, status="running", stage="AI 재추천 중", percent=25, message="새 하이라이트 5구간을 준비하는 중...")
+    set_progress(task_id, status="running", stage="AI 재추천 중", percent=25, message="새 하이라이트 구간을 준비하는 중...")
 
     def _run():
         try:
             data = json.loads(meta.read_text(encoding="utf-8"))
             segs = data.get("segments") or []
-            target_mode = req.studio_mode or data.get("studio_mode", "sermon")
-            if not segs:
-                source_mp4 = job_dir / "source.mp4"
+            target_mode = (req.studio_mode or data.get("studio_mode", "sermon")).strip().lower()
+            source_mp4 = job_dir / "source.mp4"
+
+            # Worship / Event always re-run full-video multimodal director (or local energy fallback if no Gemini key)
+            if target_mode in ("worship", "event") or not segs:
                 if not source_mp4.exists():
                     raise RuntimeError("저장된 녹취록과 원본 영상이 모두 없습니다.")
                 job_data = _extract_audio_and_transcribe(
@@ -1040,7 +1200,12 @@ def reanalyze_job(job_id: str, req: ReanalyzeRequest):
                     url=data.get("url", ""), youtube_id=data.get("youtube_id"),
                     job_id=job_id, studio_mode=target_mode,
                 )
-                set_progress(task_id, status="done", stage="완료", percent=100, eta_sec=0, message="AI 음성분석 및 5구간 추천 완료!", result=job_data)
+                msg = (
+                    f"멀티모달 재분석 완료! ({len(job_data['clips'])}개 구간)"
+                    if job_data.get("analysis_engine") == "multimodal"
+                    else "AI 음성분석 및 5구간 추천 완료!"
+                )
+                set_progress(task_id, status="done", stage="완료", percent=100, eta_sec=0, message=msg, result=job_data)
                 return
 
             def _hl_cb(pct: float, msg: str):
@@ -1064,6 +1229,13 @@ def reanalyze_job(job_id: str, req: ReanalyzeRequest):
             data["applied_corrections"] = analysis["applied_corrections"]
             data["studio_mode"] = target_mode
             data["skip_ai"] = False
+            if source_mp4.exists() and not (isinstance(data.get("timeline_profile"), dict) and data["timeline_profile"].get("waveform")):
+                try:
+                    compact_tp = compact_timeline_profile(analyze_audio_timeline(source_mp4))
+                    data["timeline_profile"] = compact_tp
+                    data["acts"] = compact_tp.get("acts") or []
+                except Exception:
+                    pass
             meta.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
             set_progress(task_id, status="done", stage="완료", percent=100, eta_sec=0, message="새 5구간 추천 완료!", result=data)
         except Exception as e:
