@@ -140,14 +140,15 @@ def test_api_endpoints_and_security():
     client = TestClient(app_module.app)
     health = client.get("/api/health").json()
     assert health["ok"] is True
-    assert health["version"] == "4.3.1"
+    assert health["version"] == "4.3.2"
     assert isinstance(health.get("pid"), int) and health["pid"] > 0
     assert isinstance(health.get("exe"), str) and len(health["exe"]) > 0
 
     sys_info = client.get("/api/system-info").json()
     assert "encoders" in sys_info and "engines" in sys_info
     assert "encoder_diagnostics" in sys_info
-    assert sys_info["app_version"] == "4.3.1"
+    assert "install_warning" in sys_info and isinstance(sys_info["install_warning"], dict)
+    assert sys_info["app_version"] == "4.3.2"
 
     bgm_resp = client.get("/api/bgm-list")
     bgm = bgm_resp.json()
@@ -175,7 +176,7 @@ def test_api_endpoints_and_security():
         r = client.get(bad_path)
         assert r.status_code in (400, 404), f"Expected 400/404 for {bad_path}, got {r.status_code}"
 
-    # Verify default descriptive preset label and v4.2.0/v4.3.0/v4.3.1 UI markers
+    # Verify default descriptive preset label and v4.2.0/v4.3.x UI markers
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     assert "3단 분할 클린 헤더" in html
@@ -183,7 +184,8 @@ def test_api_endpoints_and_security():
     for marker in (
         "studioModeBar", "tab-insert", "addScriptureOverlay", "addImageOverlay",
         "fullRangeTrack", "energyWaveCanvas", "rangeHandleStart", "rangeHandleEnd", "autoApplyRecPreset",
-        "v4.3.1", "./styles.css?v=4.3.1", "./app.js?v=4.3.1", "shutdownBtn", "shutdownServer", "serverStoppedOverlay",
+        "v4.3.2", "./styles.css?v=4.3.2", "./app.js?v=4.3.2", "shutdownBtn", "shutdownServer", "serverStoppedOverlay",
+        "installWarnBanner",
     ):
         assert marker in html, f"Missing HTML marker: {marker}"
     for marker in ("worshipLyricCinema", "eventChristmasGold", "normalizeMultilineText", "shutdownServer"):
@@ -340,6 +342,101 @@ def test_desktop_bundling_helpers(tmp_path, monkeypatch):
     assert not (user_bin / ".sample.tmp").exists()
     if bin_manager.platform.system() != "Windows":
         assert os.access(unpacked, os.X_OK)
+
+
+def test_ensure_dirs_syncs_bundled_binaries_and_install_warnings(tmp_path, monkeypatch):
+    import os
+    import config_manager
+
+    user_bin = tmp_path / "user_bin"
+    bundled_bin = tmp_path / "bundled_bin"
+    user_bin.mkdir()
+    bundled_bin.mkdir()
+
+    # Seed bundled ffmpeg/ffprobe/deno and a user-updated yt-dlp that should be preserved
+    ff_v1 = b"#!/bin/sh\necho ffmpeg-v1\n" + (b"x" * 1500)
+    ff_v2 = b"#!/bin/sh\necho ffmpeg-v2-updated\n" + (b"x" * 1800)
+    fp_bin = b"#!/bin/sh\necho ffprobe\n" + (b"p" * 1500)
+    deno_bin = b"#!/bin/sh\necho deno\n" + (b"d" * 1500)
+    yt_bundled = b"#!/bin/sh\necho yt-bundled\n" + (b"b" * 1500)
+    yt_user = b"#!/bin/sh\necho yt-user-updated\n" + (b"u" * 2000)
+
+    (bundled_bin / "ffmpeg").write_bytes(ff_v1)
+    (bundled_bin / "ffprobe").write_bytes(fp_bin)
+    (bundled_bin / "deno").write_bytes(deno_bin)
+    (bundled_bin / "yt-dlp").write_bytes(yt_bundled)
+    (user_bin / "yt-dlp").write_bytes(yt_user)
+
+    monkeypatch.setattr(config_manager, "USER_CONFIG_DIR", tmp_path / "cfg")
+    monkeypatch.setattr(config_manager, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(config_manager, "JOBS_DIR", tmp_path / "data" / "jobs")
+    monkeypatch.setattr(config_manager, "OUTPUTS_DIR", tmp_path / "data" / "outputs")
+    monkeypatch.setattr(config_manager, "BGM_DIR", tmp_path / "data" / "bgm")
+    monkeypatch.setattr(config_manager, "LOGOS_DIR", tmp_path / "data" / "logos")
+    monkeypatch.setattr(config_manager, "MEDIA_DIR", tmp_path / "data" / "media")
+    monkeypatch.setattr(config_manager, "FONTS_DIR", tmp_path / "data" / "fonts")
+    monkeypatch.setattr(config_manager, "UPDATES_DIR", tmp_path / "data" / "updates")
+    monkeypatch.setattr(config_manager, "BIN_DIR", user_bin)
+    monkeypatch.setattr(config_manager, "BUNDLED_BIN_DIR", bundled_bin)
+    monkeypatch.setattr(config_manager, "BUNDLED_FONTS_DIR", tmp_path / "no_fonts")
+
+    config_manager.ensure_dirs()
+    for name, expected in (("ffmpeg", ff_v1), ("ffprobe", fp_bin), ("deno", deno_bin)):
+        dst = user_bin / name
+        assert dst.is_file()
+        assert dst.read_bytes() == expected
+        assert not (user_bin / f".{name}.tmp").exists()
+        if config_manager.platform.system() != "Windows":
+            assert os.access(dst, os.X_OK)
+    # Existing user-updated yt-dlp must NOT be overwritten
+    assert (user_bin / "yt-dlp").read_bytes() == yt_user
+
+    # When bundled ffmpeg changes size on upgrade, BIN_DIR/ffmpeg updates automatically
+    (bundled_bin / "ffmpeg").write_bytes(ff_v2)
+    config_manager.ensure_dirs()
+    assert (user_bin / "ffmpeg").read_bytes() == ff_v2
+
+    # Install location warnings (macOS frozen vs safe/non-frozen)
+    dmg_w = config_manager.get_install_location_warning(
+        exe_path="/Volumes/SermonShortsStudio v4.3.2/SermonShortsStudio.app/Contents/MacOS/SermonShortsStudio",
+        system="Darwin",
+        is_frozen=True,
+    )
+    assert dmg_w["warning"] is True and dmg_w["code"] == "macos_dmg"
+
+    tr_w = config_manager.get_install_location_warning(
+        exe_path="/private/var/folders/xx/T/AppTranslocation/ABC/d/SermonShortsStudio.app/Contents/MacOS/SermonShortsStudio",
+        system="Darwin",
+        is_frozen=True,
+    )
+    assert tr_w["warning"] is True and tr_w["code"] == "macos_translocation"
+
+    trash_w = config_manager.get_install_location_warning(
+        exe_path="/Users/test/.Trash/SermonShortsStudio.app/Contents/MacOS/SermonShortsStudio",
+        system="Darwin",
+        is_frozen=True,
+    )
+    assert trash_w["warning"] is True and trash_w["code"] == "macos_trash"
+
+    ok_w = config_manager.get_install_location_warning(
+        exe_path="/Applications/SermonShortsStudio.app/Contents/MacOS/SermonShortsStudio",
+        system="Darwin",
+        is_frozen=True,
+    )
+    assert ok_w["warning"] is False
+
+    non_frozen_w = config_manager.get_install_location_warning(
+        exe_path="/Volumes/Test/python3",
+        system="Darwin",
+        is_frozen=False,
+    )
+    assert non_frozen_w["warning"] is False
+
+    # Friendly Korean error messages for missing ffmpeg/yt-dlp
+    friendly_ff = app_module._friendly_task_error(FileNotFoundError(2, "No such file or directory", "ffmpeg"))
+    assert "FFmpeg" in friendly_ff and "Applications" in friendly_ff
+    friendly_yt = app_module._friendly_task_error(FileNotFoundError(2, "No such file or directory", "yt-dlp"))
+    assert "yt-dlp" in friendly_yt
 
 
 class _FakeModels:
@@ -618,11 +715,11 @@ def test_updater_helpers_and_api(monkeypatch, tmp_path):
     import io as _io
     import updater
 
-    assert updater.parse_semver("v4.3.1") == (4, 3, 1)
+    assert updater.parse_semver("v4.3.2") == (4, 3, 2)
     assert updater.parse_semver("4.4") == (4, 4, 0)
-    assert updater.is_newer_version("4.4.0", "4.3.1") is True
-    assert updater.is_newer_version("4.3.1", "4.3.1") is False
-    assert updater.is_newer_version("4.3.0", "4.3.1") is False
+    assert updater.is_newer_version("4.4.0", "4.3.2") is True
+    assert updater.is_newer_version("4.3.2", "4.3.2") is False
+    assert updater.is_newer_version("4.3.1", "4.3.2") is False
 
     assets = [
         {"name": "SermonShortsStudio_v4.4.0_Windows_Setup.exe", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.4.0/win.exe", "size": 100 * 1024 * 1024},
@@ -665,7 +762,7 @@ def test_updater_helpers_and_api(monkeypatch, tmp_path):
     assert res["ok"] is True
     assert res["update_available"] is True
     assert res["latest_version"] == "4.4.0"
-    assert res["current_version"] == "4.3.1"
+    assert res["current_version"] == "4.3.2"
 
     # Verify macOS .dmg update sets should_shutdown=True so Applications overwrite won't collide
     dmg_url = "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.4.0/arm.dmg"
@@ -697,14 +794,14 @@ def test_launcher_version_aware_port_reuse(monkeypatch, tmp_path):
     monkeypatch.setattr(
         launcher,
         "_probe_our_server",
-        lambda p: {"version": "4.3.1", "pid": 111, "exe": str(live_exe)} if p == 8000 else None,
+        lambda p: {"version": "4.3.2", "pid": 111, "exe": str(live_exe)} if p == 8000 else None,
     )
     monkeypatch.setattr(launcher, "_port_free", lambda p: p != 8000)
     monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), True)[1])
-    assert launcher.find_or_reuse_port(8000, expected_version="4.3.1") == (8000, True)
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.2") == (8000, True)
     assert stopped_calls == []
 
-    # 2. Mismatched old version (4.0.0 vs 4.3.1) -> stop stale server and reclaim 8000
+    # 2. Mismatched old version (4.0.0 vs 4.3.2) -> stop stale server and reclaim 8000
     stopped_calls.clear()
     monkeypatch.setattr(
         launcher,
@@ -712,13 +809,13 @@ def test_launcher_version_aware_port_reuse(monkeypatch, tmp_path):
         lambda p: {"version": "4.0.0", "pid": 222, "exe": str(live_exe)} if p == 8000 else None,
     )
     monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), True)[1])
-    assert launcher.find_or_reuse_port(8000, expected_version="4.3.1") == (8000, False)
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.2") == (8000, False)
     assert len(stopped_calls) == 1 and stopped_calls[0][0] == 8000
 
     # 3. Mismatched old version that fails to stop -> skip 8000 and pick 8001 (never reuse stale)
     stopped_calls.clear()
     monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), False)[1])
-    assert launcher.find_or_reuse_port(8000, expected_version="4.3.1") == (8001, False)
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.2") == (8001, False)
     assert len(stopped_calls) == 1 and stopped_calls[0][0] == 8000
 
     # 4. Same version but deleted exe path -> stop stale zombie and reclaim 8000
@@ -726,10 +823,10 @@ def test_launcher_version_aware_port_reuse(monkeypatch, tmp_path):
     monkeypatch.setattr(
         launcher,
         "_probe_our_server",
-        lambda p: {"version": "4.3.1", "pid": 333, "exe": str(missing_exe)} if p == 8000 else None,
+        lambda p: {"version": "4.3.2", "pid": 333, "exe": str(missing_exe)} if p == 8000 else None,
     )
     monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), True)[1])
-    assert launcher.find_or_reuse_port(8000, expected_version="4.3.1") == (8000, False)
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.2") == (8000, False)
     assert len(stopped_calls) == 1 and stopped_calls[0][0] == 8000
 
 

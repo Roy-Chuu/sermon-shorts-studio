@@ -2980,6 +2980,16 @@ async function loadSystemInfo() {
       setBtn.classList.remove("needs-key");
     }
     renderEngineList(sys.engines);
+    const warnBanner = document.getElementById("installWarnBanner");
+    const warnText = document.getElementById("installWarnText");
+    if (warnBanner && warnText) {
+      if (sys.install_warning && sys.install_warning.warning && sys.install_warning.message) {
+        warnText.textContent = "⚠️ " + sys.install_warning.message;
+        warnBanner.style.display = "flex";
+      } else {
+        warnBanner.style.display = "none";
+      }
+    }
   } catch {
     document.getElementById("sysBadge").textContent = "서버 연결 대기 중";
   }

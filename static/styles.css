@@ -1200,6 +1200,19 @@ details.sub-acc[open] summary {
   color: #cbd5e1;
 }
 
+.install-warn-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 16px;
+  background: rgba(180, 83, 9, 0.24);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fef3c7;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 @media (max-width: 1060px) {
   body { flex-direction: column; height: auto; overflow: auto; }
   .sidebar { width: 100%; min-width: 0; height: auto; border-right: none; border-bottom: 1px solid var(--ui-border); }

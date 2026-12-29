@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>설교 숏츠 스튜디오 v4.3.1</title>
+  <title>설교 숏츠 스튜디오 v4.3.2</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232e4a72'/%3E%3Crect x='27' y='12' width='10' height='40' rx='2' fill='%23f3c84b'/%3E%3Crect x='17' y='22' width='30' height='9' rx='2' fill='%23f3c84b'/%3E%3C/svg%3E" />
   <!-- 상업적 무료 웹폰트 (Google Fonts OFL) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Black+Han+Sans&family=Do+Hyeon&family=East+Sea+Dokdo&family=Gowun+Batang:wght@400;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@500;700;900&family=Song+Myung&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="./styles.css?v=4.3.1" />
+  <link rel="stylesheet" href="./styles.css?v=4.3.2" />
 </head>
 <body>
 
   <!-- ================= 좌측 통합 설정 사이드바 ================= -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h1>✝ 설교 숏츠 스튜디오 <span class="ver-tag" id="appVersionTag">v4.3.1</span></h1>
+      <h1>✝ 설교 숏츠 스튜디오 <span class="ver-tag" id="appVersionTag">v4.3.2</span></h1>
       <span class="badge-spec">1080×1920 WYSIWYG</span>
     </div>
 
@@ -1173,6 +1173,11 @@
       </div>
     </div>
 
+    <div class="install-warn-banner" id="installWarnBanner" style="display:none;" role="alert">
+      <span id="installWarnText"></span>
+      <button class="btn btn-xs" type="button" onclick="document.getElementById('installWarnBanner').style.display='none'">닫기</button>
+    </div>
+
     <div class="canvas-stage">
       <div class="stage-wrapper" id="stageWrapper">
         <div class="video-layer">
@@ -1393,7 +1398,7 @@
           <div class="card">
             <div class="card-title">
               <span>🔄 설교 숏츠 스튜디오 업데이트 확인</span>
-              <span class="ver-tag" id="updCurrentVerBadge">현재 v4.3.1</span>
+              <span class="ver-tag" id="updCurrentVerBadge">현재 v4.3.2</span>
             </div>
             <div id="updStatusBox" style="font-size:12.5px; color:#e2e8f0; line-height:1.5;">
               [지금 업데이트 확인]을 누르면 공식 GitHub Releases에서 최신 버전을 조회합니다.
@@ -1467,6 +1472,6 @@
   </div>
 
   <div class="toast" id="toast">저장되었습니다!</div>
-  <script src="./app.js?v=4.3.1"></script>
+  <script src="./app.js?v=4.3.2"></script>
 </body>
 </html>

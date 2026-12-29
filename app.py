@@ -47,6 +47,7 @@ from config_manager import (
     OUTPUTS_DIR,
     STATIC_DIR,
     default_os_font_name,
+    get_install_location_warning,
     get_public_config,
     load_config,
     resolve_stt_engine,
@@ -302,6 +303,7 @@ def system_info(refresh_gpu: bool = False):
         "has_groq_key": pub_cfg["has_groq_key"],
         "active_stt_engine": resolve_stt_engine(),
         "engines": get_engine_status(),
+        "install_warning": get_install_location_warning(),
     }
 
 
@@ -924,12 +926,30 @@ def _extract_audio_and_transcribe(
     return job_data
 
 
+def _friendly_task_error(error: Exception) -> str:
+    raw = str(error)
+    low = raw.lower()
+    if isinstance(error, FileNotFoundError) or "errno 2" in low or "no such file or directory" in low:
+        if "ffmpeg" in low or "ffprobe" in low:
+            return (
+                "FFmpeg 엔진을 찾을 수 없습니다. (.dmg 안에서 바로 실행했거나 앱 실행 중 파일을 삭제/이동했을 수 있습니다.) "
+                "상단 [⏹ 종료] 후 '응용 프로그램(Applications)' 폴더의 최신 앱을 다시 실행하거나 "
+                "[⚙ API 키·엔진 설정 → 2. 엔진 설치]에서 FFmpeg를 재설치해 주세요."
+            )
+        if "yt-dlp" in low:
+            return (
+                "yt-dlp(유튜브 다운로더)를 찾을 수 없습니다. "
+                "[⚙ API 키·엔진 설정 → 2. 엔진 설치]에서 설치하거나 앱을 다시 실행해 주세요."
+            )
+    return raw
+
+
 def _set_task_error(task_id: str, fallback_stage: str, message: str, error: Exception) -> None:
     with PROGRESS_LOCK:
         prev_stage = (PROGRESS.get(task_id) or {}).get("stage") or fallback_stage
     if not prev_stage.endswith("(오류)"):
         prev_stage = f"{prev_stage} (오류)"
-    set_progress(task_id, status="error", stage=prev_stage, percent=None, message=message, error=str(error))
+    set_progress(task_id, status="error", stage=prev_stage, percent=None, message=message, error=_friendly_task_error(error))
 
 
 def _run_analyze_job(task_id: str, req: AnalyzeRequest):
@@ -1326,7 +1346,7 @@ def render_short(req: RenderRequest):
                 result=result,
             )
         except Exception as e:
-            set_progress(task_id, status="error", stage="오류", message="렌더링 실패", error=str(e))
+            set_progress(task_id, status="error", stage="오류", message="렌더링 실패", error=_friendly_task_error(e))
 
     threading.Thread(target=_run, daemon=True).start()
     return {"task_id": task_id}

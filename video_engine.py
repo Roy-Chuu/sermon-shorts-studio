@@ -49,6 +49,7 @@ ENCODER_LABELS = {
 }
 
 _DETECTED_ENCODERS: Optional[List[str]] = None
+_DETECTED_FFMPEG_BIN: Optional[str] = None
 _ENCODER_DIAGNOSTICS: Dict[str, str] = {}
 _ENC_LOCK = threading.Lock()
 
@@ -86,12 +87,12 @@ def get_hw_encoder_diagnostics() -> Dict[str, str]:
 
 
 def detect_hw_encoders(force_refresh: bool = False) -> List[str]:
-    global _DETECTED_ENCODERS, _ENCODER_DIAGNOSTICS
+    global _DETECTED_ENCODERS, _DETECTED_FFMPEG_BIN, _ENCODER_DIAGNOSTICS
     with _ENC_LOCK:
-        if _DETECTED_ENCODERS is not None and not force_refresh:
+        ffmpeg_bin = get_ffmpeg_bin()
+        if _DETECTED_ENCODERS is not None and not force_refresh and _DETECTED_FFMPEG_BIN == ffmpeg_bin:
             return list(_DETECTED_ENCODERS)
 
-        ffmpeg_bin = get_ffmpeg_bin()
         candidates = [("nvenc", "h264_nvenc"), ("qsv", "h264_qsv"), ("amf", "h264_amf")]
         if platform.system() == "Darwin":
             candidates.insert(0, ("videotoolbox", "h264_videotoolbox"))
@@ -121,6 +122,7 @@ def detect_hw_encoders(force_refresh: bool = False) -> List[str]:
         working.append("cpu")
         diags["cpu"] = "사용 가능 (기본 소프트웨어 인코딩)"
         _DETECTED_ENCODERS = working
+        _DETECTED_FFMPEG_BIN = ffmpeg_bin
         _ENCODER_DIAGNOSTICS = diags
         return list(working)
 

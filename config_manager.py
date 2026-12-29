@@ -10,6 +10,7 @@ import os
 import platform
 import shutil
 import stat
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -39,7 +40,7 @@ def _resolve_user_config_dir() -> Path:
     return Path(os.getenv("XDG_DATA_HOME", str(Path.home() / ".local" / "share"))) / "SermonShortsStudio"
 
 
-APP_VERSION = "4.3.1"
+APP_VERSION = "4.3.2"
 GITHUB_REPO = "Roy-Chuu/sermon-shorts-studio"
 
 USER_CONFIG_DIR: Path = _resolve_user_config_dir()
@@ -114,6 +115,30 @@ def _merge_bgm_catalog(bundled_catalog: Path, target_catalog: Path) -> None:
     target_catalog.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+SYNC_BIN_NAMES = {
+    "ffmpeg", "ffprobe", "deno", "yt-dlp",
+    "ffmpeg.exe", "ffprobe.exe", "deno.exe", "yt-dlp.exe",
+}
+
+
+def _unquarantine_darwin(path: Path) -> None:
+    if platform.system() != "Darwin" or not path.exists():
+        return
+    try:
+        xattr_bin = shutil.which("xattr") or ("/usr/bin/xattr" if os.path.exists("/usr/bin/xattr") else None)
+        if not xattr_bin:
+            return
+        subprocess.run(
+            [xattr_bin, "-d", "com.apple.quarantine", str(path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=5,
+        )
+    except Exception:
+        pass
+
+
 def ensure_dirs() -> None:
     USER_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     for d in (DATA_DIR, JOBS_DIR, OUTPUTS_DIR, BGM_DIR, LOGOS_DIR, MEDIA_DIR, FONTS_DIR, BIN_DIR, UPDATES_DIR):
@@ -140,7 +165,8 @@ def ensure_dirs() -> None:
                 if not dst.exists():
                     shutil.copy2(src, dst)
 
-    # Atomically unpack gzip-wrapped bundled binaries (e.g. macOS yt-dlp.gz) into writable BIN_DIR
+    # Atomically unpack gzip-wrapped bundled binaries (e.g. macOS yt-dlp.gz) and permanently
+    # sync ffmpeg/ffprobe/deno into writable BIN_DIR so ejecting a .dmg or moving .app never breaks them.
     if BUNDLED_BIN_DIR.exists() and BUNDLED_BIN_DIR.resolve() != BIN_DIR.resolve():
         for src in BUNDLED_BIN_DIR.glob("*.gz"):
             if not src.is_file():
@@ -149,11 +175,82 @@ def ensure_dirs() -> None:
             if dst.exists() and dst.stat().st_size >= 1024:
                 continue
             tmp_dst = BIN_DIR / f".{src.stem}.tmp"
-            with gzip.open(src, "rb") as gz_in, open(tmp_dst, "wb") as out_f:
-                shutil.copyfileobj(gz_in, out_f, length=1024 * 256)
-            if platform.system() != "Windows":
-                tmp_dst.chmod(tmp_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-            tmp_dst.replace(dst)
+            try:
+                with gzip.open(src, "rb") as gz_in, open(tmp_dst, "wb") as out_f:
+                    shutil.copyfileobj(gz_in, out_f, length=1024 * 256)
+                if platform.system() != "Windows":
+                    tmp_dst.chmod(tmp_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+                _unquarantine_darwin(tmp_dst)
+                tmp_dst.replace(dst)
+            except OSError:
+                tmp_dst.unlink(missing_ok=True)
+
+        for src in BUNDLED_BIN_DIR.iterdir():
+            if not src.is_file() or src.name not in SYNC_BIN_NAMES:
+                continue
+            dst = BIN_DIR / src.name
+            try:
+                if not dst.exists() or dst.stat().st_size < 1024:
+                    needs_copy = True
+                elif src.name not in {"yt-dlp", "yt-dlp.exe"} and dst.stat().st_size != src.stat().st_size:
+                    needs_copy = True
+                else:
+                    needs_copy = False
+                if not needs_copy:
+                    continue
+                tmp_dst = BIN_DIR / f".{src.name}.tmp"
+                try:
+                    shutil.copy2(src, tmp_dst)
+                    if platform.system() != "Windows":
+                        tmp_dst.chmod(tmp_dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+                    _unquarantine_darwin(tmp_dst)
+                    tmp_dst.replace(dst)
+                except OSError:
+                    tmp_dst.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def get_install_location_warning(
+    exe_path: Optional[str] = None,
+    system: Optional[str] = None,
+    is_frozen: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Detect unsafe macOS execution locations (.dmg mount, AppTranslocation, Trash)."""
+    exe = exe_path if exe_path is not None else sys.executable
+    sys_name = system if system is not None else platform.system()
+    frozen = IS_FROZEN if is_frozen is None else is_frozen
+    if not frozen:
+        return {"warning": False, "code": "", "message": "", "exe_path": exe}
+
+    if sys_name == "Darwin":
+        try:
+            real_exe = os.path.realpath(exe) if (exe and os.path.exists(exe)) else exe
+        except Exception:
+            real_exe = exe
+        if "/AppTranslocation/" in exe or "/AppTranslocation/" in real_exe:
+            return {
+                "warning": True,
+                "code": "macos_translocation",
+                "message": "현재 임시 보안 격리 경로(AppTranslocation)에서 실행 중입니다. Finder에서 SermonShortsStudio.app을 '응용 프로그램(Applications)' 폴더로 옮긴 뒤 다시 실행해 주세요.",
+                "exe_path": exe,
+            }
+        if exe.startswith("/Volumes/") or real_exe.startswith("/Volumes/"):
+            return {
+                "warning": True,
+                "code": "macos_dmg",
+                "message": "현재 설치 디스크(.dmg) 안에서 직접 실행 중입니다. SermonShortsStudio.app을 '응용 프로그램(Applications)' 폴더로 드래그 복사한 뒤 디스크를 추출하고 응용 프로그램 폴더에서 실행해 주세요.",
+                "exe_path": exe,
+            }
+        if "/.Trash/" in exe or "/.Trash/" in real_exe:
+            return {
+                "warning": True,
+                "code": "macos_trash",
+                "message": "현재 휴지통에 있는 앱이 실행 중입니다. 상단 [⏹ 종료]를 누른 뒤 '응용 프로그램(Applications)' 폴더의 최신 앱을 실행해 주세요.",
+                "exe_path": exe,
+            }
+
+    return {"warning": False, "code": "", "message": "", "exe_path": exe}
 
 
 ensure_dirs()
