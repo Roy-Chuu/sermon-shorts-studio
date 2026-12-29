@@ -78,7 +78,7 @@ jobs:
           }
           & $iscc "scripts\installer_win.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $out = "release\SermonShortsStudio_v4.3.0_Windows_Setup.exe"
+          $out = "release\SermonShortsStudio_v4.3.1_Windows_Setup.exe"
           if (-not (Test-Path $out)) { throw "Installer not found at $out" }
           Get-Item $out | Format-List Name, Length
       - uses: actions/upload-artifact@v4
@@ -103,7 +103,7 @@ jobs:
           python-version: "3.12"
       - name: Build macOS DMG (${{ matrix.arch_label }})
         env:
-          APP_VERSION: "4.3.0"
+          APP_VERSION: "4.3.1"
           ARCH_LABEL: ${{ matrix.arch_label }}
         run: |
           chmod +x scripts/build_mac.sh
@@ -126,17 +126,22 @@ jobs:
       - name: Write Korean release notes
         run: |
           cat > release_notes.md <<'EOF'
-          ## 설교 숏츠 스튜디오 v4.3.0 설치 파일 배포
+          ## 설교 숏츠 스튜디오 v4.3.1 설치 파일 배포
 
           파이썬이나 터미널 설치 없이 **바로 설치하고 실행**할 수 있는 올인원 패키지입니다.
           **FFmpeg · FFprobe · yt-dlp · Deno · Pretendard 한글 폰트 · 저작권 프리 다양한 장르 BGM 12곡**이 모두 기본 내장되어 있습니다.
 
-          ### 🆕 v4.3.0 주요 개선 사항
-          - **멀티모달 오디오+장면 하이라이트 엔진 신설 (`찬양·워십` / `행사·공연`)**:
+          ### 🆕 v4.3.1 주요 개선 사항
+          - **업데이트·재설치 안정성 핫픽스 (구버전 백그라운드 좀비 서버 문제 완전 해결)**:
+            - **버전·실행경로 자동 감지 및 구버전 교체**: 새 버전 실행 시 기존 포트(`8000`)에 구버전(예: `v4.0.x`)이나 삭제·이동된 경로(`.dmg` 등)의 백그라운드 서버가 남아 있으면 재사용하지 않고 안전하게 종료(필요 시 강제 정리)한 뒤 새 버전으로 기동합니다.
+            - **상단 우측 `[⏹ 종료]` 버튼 추가**: 브라우저 창을 닫아도 남아 있는 백그라운드 서버를 활성 상태 보기/작업 관리자 없이 버튼 하나로 깔끔하게 종료하고 안내 화면을 표시합니다.
+            - **macOS DMG 인앱 업데이트 시 자동 종료**: 업데이트 창(`.dmg`)이 열리면 현재 구버전 서버를 안전하게 자동 종료해 `Applications` 폴더 덮어쓰기(대치) 충돌을 방지합니다.
+            - **정적 UI 캐시 무효화 (`no-store` / `no-cache` + 버전 쿼리)**: 업데이트 직후 `Cmd+Shift+R` 없이도 항상 최신 HTML/JS/CSS가 즉시 로드됩니다.
+          - *(v4.3.0 포함 기능)* **멀티모달 오디오+장면 하이라이트 엔진 (`찬양·워십` / `행사·공연`)**:
             - 2~3시간 장시간 공연·찬양 영상도 **0%→100% 전체 스캔**하여 오디오 에너지·고주파(박수/환호/비트) 파형과 타임스탬프 스토리보드(최대 48장)를 종합 분석합니다. 초반 인트로에만 치우치지 않고 **중반·후반·피날레 무대까지** 5~6개 하이라이트와 무대 순서(Acts)를 잡아냅니다.
             - **API 키 없이도 동작하는 로컬 오디오 에너지 피크 탐색** 내장 (`skip_ai` 또는 API 키 미설정 시 자동 전환).
             - **구간별 최적 프리셋 자동 추천·적용**: 무대 분위기에 맞는 프리셋(예: 청년부 랩·댄스 → `행사·청년부 팝`, 성가대/기악 → `클래식 음악회·성가대`, 뜨거운 워십 → `라이브 무대 글로우`)을 추천하고 선택 시 자동 적용할 수 있습니다.
-          - **제목 줄바꿈(`\n` / `/n`) 코드 노출 버그 완전 수정 & 자동 너비 맞춤**:
+          - **제목 줄바꿈(`\n` / `/n`) 코드 노출 버그 수정 & 자동 너비 맞춤**:
             - 제목·아웃트로·말씀 카드에 `\n`이나 `/n` 글자가 그대로 보이지 않도록 정규화하고, 긴 제목은 안전 폭(`992px`) 안에서 자동 축소해 좌우 잘림을 방지합니다.
           - **전체 영상 오디오 파형 & 양방향 구간 슬라이더**:
             - 플레이어 하단에서 에너지 파형을 보며 **양끝 핸들 드래그·구간 전체 이동·줌(`전체`/`구간확대`/휠)·순서 핀 이동·`I`/`O` 단축키**로 직관적으로 구간을 잡을 수 있습니다.
@@ -145,16 +150,16 @@ jobs:
 
           | 운영체제 | 파일명 | 대상 기기 |
           | --- | --- | --- |
-          | **Windows** | `SermonShortsStudio_v4.3.0_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
-          | **macOS (최신 맥)** | `SermonShortsStudio_v4.3.0_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
-          | **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.3.0_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
+          | **Windows** | `SermonShortsStudio_v4.3.1_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
+          | **macOS (최신 맥)** | `SermonShortsStudio_v4.3.1_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
+          | **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.3.1_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
 
           > **내 Mac 확인법**: 화면 왼쪽 위 ** → 이 Mac에 관하여**에서 **칩(Apple M1/M2/M3/M4)**이면 `AppleSilicon_arm64.dmg`, **프로세서(Intel)**이면 `Intel_x86_64.dmg`를 받으세요.
 
           ---
 
           ### 🪟 Windows 처음 실행 안내
-          1. `SermonShortsStudio_v4.3.0_Windows_Setup.exe`를 실행해 설치합니다.
+          1. `SermonShortsStudio_v4.3.1_Windows_Setup.exe`를 실행해 설치합니다.
           2. 파란색 **"Windows의 PC 보호"**(SmartScreen) 창이 뜨면 **추가 정보 → 실행**을 클릭하세요. (개인 무료 배포 프로그램이라 유료 코드 서명이 없어 최초 1회 표시됩니다.)
 
           ### 🍎 macOS 처음 실행 안내 (Sequoia / 26 포함)
@@ -253,7 +258,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "설교 숏츠 스튜디오 v4.3.0 (Windows .exe / macOS .dmg)"
+          name: "설교 숏츠 스튜디오 v4.3.1 (Windows .exe / macOS .dmg)"
           body_path: release_notes.md
           files: |
             artifacts/windows-installer/*.exe

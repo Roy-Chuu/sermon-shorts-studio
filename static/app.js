@@ -4308,7 +4308,13 @@ async function installAppUpdate() {
         btn.disabled = false;
         showToast(data?.message || "업데이트 파일 준비 완료!");
         const sb = document.getElementById("updStatusBox");
-        if (sb && data?.message) sb.innerHTML = `<strong style="color:#6ee7b7;">${escapeHtml(data.message)}</strong>`;
+        if (sb && data?.message) {
+          let html = `<strong style="color:#6ee7b7;">${escapeHtml(data.message)}</strong>`;
+          if (data.should_shutdown) {
+            html += `<div style="margin-top:6px; color:#fde68a; font-size:12px;">잠시 후 현재 서버가 자동 종료됩니다. 새 버전 설치 후 다시 실행해 주세요.</div>`;
+          }
+          sb.innerHTML = html;
+        }
       },
       (err) => {
         btn.disabled = false;
@@ -4320,6 +4326,23 @@ async function installAppUpdate() {
     btn.disabled = false;
     showToast("업데이트 요청 실패: " + err.message, true);
   }
+}
+
+async function shutdownServer() {
+  const ok = confirm(
+    "설교 숏츠 스튜디오 백그라운드 서버를 완전히 종료할까요?\n\n" +
+    "(브라우저 창만 닫아도 백그라운드 서버는 계속 켜져 있으므로, 작업을 마쳤거나 업데이트 직전에 이 버튼으로 종료하시면 깔끔합니다.)"
+  );
+  if (!ok) return;
+  try { saveDraftState(); } catch {}
+  const btn = document.getElementById("shutdownBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "종료 중..."; }
+  showToast("서버를 안전하게 종료하는 중...");
+  try {
+    await fetch("/api/shutdown", { method: "POST" });
+  } catch {}
+  const overlay = document.getElementById("serverStoppedOverlay");
+  if (overlay) overlay.style.display = "flex";
 }
 
 // ---------- Multi-Mode Studio Switcher ----------

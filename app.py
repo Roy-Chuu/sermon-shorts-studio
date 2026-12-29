@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -83,6 +83,18 @@ from video_engine import (
 )
 
 app = FastAPI(title=f"Sermon Shorts Studio v{APP_VERSION}")
+
+
+@app.middleware("http")
+async def _no_cache_static_ui(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.endswith((".html", ".js", ".css")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
 
 # ---------- Progress Store (with TTL eviction) ----------
 PROGRESS_LOCK = threading.Lock()
@@ -264,7 +276,13 @@ def _load_bgm_catalog() -> Dict[str, dict]:
 # ---------- System / Settings APIs ----------
 @app.get("/api/health")
 def health():
-    return {"ok": True, "app": "Sermon Shorts Studio v4", "version": APP_VERSION}
+    return {
+        "ok": True,
+        "app": "Sermon Shorts Studio v4",
+        "version": APP_VERSION,
+        "pid": os.getpid(),
+        "exe": sys.executable,
+    }
 
 
 @app.get("/api/system-info")

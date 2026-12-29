@@ -258,9 +258,9 @@ def download_and_launch_update(
         subprocess.Popen(["open", str(dest)])
         return {
             "action": "dmg_opened",
-            "should_shutdown": False,
+            "should_shutdown": True,
             "path": str(dest),
-            "message": "DMG 파일을 열었습니다. 창에서 SermonShortsStudio.app을 Applications 폴더로 덮어쓰기 복사한 뒤 다시 실행해 주세요.",
+            "message": "DMG 설치 창을 열었습니다! 잠시 후 현재 구버전 서버가 안전하게 종료됩니다. 창에서 SermonShortsStudio.app을 Applications 폴더로 드래그(대치)한 뒤 새로 실행해 주세요.",
         }
 
     return {

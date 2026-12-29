@@ -1152,6 +1152,54 @@ details.sub-acc[open] summary {
 }
 .bulk-lyrics-wrap.open { display: flex; }
 
+/* ---- v4.3.1 Shutdown Button & Server Stopped Overlay ---- */
+.btn-shutdown {
+  background: rgba(127, 29, 29, 0.32);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+.btn-shutdown:hover:not(:disabled) {
+  background: rgba(185, 28, 28, 0.58);
+  border-color: #f87171;
+  color: #ffffff;
+}
+.shutdown-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(6, 9, 17, 0.88);
+  backdrop-filter: blur(8px);
+}
+.shutdown-card {
+  max-width: 440px;
+  width: 100%;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  padding: 28px 24px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.shutdown-card h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #f8fafc;
+}
+.shutdown-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #cbd5e1;
+}
+
 @media (max-width: 1060px) {
   body { flex-direction: column; height: auto; overflow: auto; }
   .sidebar { width: 100%; min-width: 0; height: auto; border-right: none; border-bottom: 1px solid var(--ui-border); }

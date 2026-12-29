@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_VERSION="${APP_VERSION:-4.3.0}"
+APP_VERSION="${APP_VERSION:-4.3.1}"
 ARCH="$(uname -m)"
 if [[ -z "${ARCH_LABEL:-}" ]]; then
   if [[ "$ARCH" == "arm64" ]]; then
@@ -101,12 +101,13 @@ ln -s /Applications build/dmg_root/Applications
 
 cat > "build/dmg_root/처음_실행_안내.txt" <<'EOF'
 ==================================================
-설교 숏츠 스튜디오 v4.3.0 — macOS 설치 및 처음 실행 안내
+설교 숏츠 스튜디오 v4.3.1 — macOS 설치 및 처음 실행 안내
 ==================================================
 
 1. 설치 방법
    - 이 창의 [SermonShortsStudio.app] 아이콘을 [Applications] 폴더로 끌어다 놓으세요.
    - 이후 런치패드 또는 응용 프로그램 폴더에서 [SermonShortsStudio]를 실행하세요.
+   - 기존 버전이 실행 중이라면 새 버전을 켜면 자동으로 구버전을 종료하고 최신 버전으로 전환됩니다. (또는 상단 [⏹ 종료] 버튼으로 수동 종료 가능)
 
 2. "확인되지 않은 개발자" / "열 수 없음" 경고가 뜰 때 (macOS Sequoia / 26 포함)
    - 무료 공개 앱이라 Apple 유료 코드 서명이 없어 최초 1회 보안 확인이 뜹니다.

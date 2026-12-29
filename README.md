@@ -12,9 +12,9 @@
 
 | 운영체제 | 내려받을 파일 | 대상 기기 |
 | --- | --- | --- |
-| **Windows** | `SermonShortsStudio_v4.3.0_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
-| **macOS (최신 맥)** | `SermonShortsStudio_v4.3.0_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
-| **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.3.0_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
+| **Windows** | `SermonShortsStudio_v4.3.1_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
+| **macOS (최신 맥)** | `SermonShortsStudio_v4.3.1_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
+| **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.3.1_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
 
 > **내 Mac 확인법**: 화면 왼쪽 위 ** → 이 Mac에 관하여**에서 **칩(Apple M1~M4)**이면 `AppleSilicon_arm64.dmg`, **프로세서(Intel)**이면 `Intel_x86_64.dmg`를 선택하세요.
 
@@ -56,6 +56,12 @@ API 키는 프로그램이 **Google·Groq의 무료 AI 기능**을 안전하게 
 - **보안·유지**: 본인의 키는 타인에게 공유하지 마세요. 앱을 업데이트해도 키는 사용자 데이터 폴더에 안전하게 유지됩니다.
 
 ---
+
+## 🛡️ v4.3.1 안정성 핫픽스
+- **구버전 백그라운드 서버 자동 교체**: 새 버전을 실행하면 기존 포트(`8000`)에 실행 중인 구버전이나 삭제·이동된 경로(`.dmg` 등)의 서버를 재사용하지 않고 안전하게 종료한 뒤 최신 버전으로 기동합니다.
+- **상단 우측 `[⏹ 종료]` 버튼 추가**: 활성 상태 보기/작업 관리자 없이 버튼 하나로 백그라운드 서버를 완전히 종료할 수 있습니다.
+- **macOS `.dmg` 업데이트 시 자동 종료**: 인앱 업데이트로 DMG를 열면 현재 서버를 자동 종료해 `Applications` 폴더 덮어쓰기 충돌을 방지합니다.
+- **정적 UI 캐시 무효화 (`no-store`/`no-cache` + 버전 쿼리)**: 업데이트 후 강력 새로고침 없이도 항상 최신 화면이 바로 열립니다.
 
 ## ✨ v4.3.0 핵심 기능
 
@@ -133,9 +139,9 @@ API 키는 프로그램이 **Google·Groq의 무료 AI 기능**을 안전하게 
 - **macOS / Linux**: `chmod +x run.sh && ./run.sh`
 
 ### 설치 파일 직접 빌드
-- **Windows**: `scripts\build_win.bat` (Inno Setup 6 설치 시 `release\SermonShortsStudio_v4.3.0_Windows_Setup.exe` 생성)
+- **Windows**: `scripts\build_win.bat` (Inno Setup 6 설치 시 `release\SermonShortsStudio_v4.3.1_Windows_Setup.exe` 생성)
 - **macOS**: `chmod +x scripts/build_mac.sh && ./scripts/build_mac.sh`
-- **GitHub Actions 자동 빌드**: GitHub **Actions → Build Windows & macOS Installers → Run workflow** 또는 `git tag v4.3.0 && git push origin v4.3.0`
+- **GitHub Actions 자동 빌드**: GitHub **Actions → Build Windows & macOS Installers → Run workflow** 또는 `git tag v4.3.1 && git push origin v4.3.1`
 
 ---
 

@@ -140,15 +140,26 @@ def test_api_endpoints_and_security():
     client = TestClient(app_module.app)
     health = client.get("/api/health").json()
     assert health["ok"] is True
-    assert health["version"] == "4.3.0"
+    assert health["version"] == "4.3.1"
+    assert isinstance(health.get("pid"), int) and health["pid"] > 0
+    assert isinstance(health.get("exe"), str) and len(health["exe"]) > 0
 
     sys_info = client.get("/api/system-info").json()
     assert "encoders" in sys_info and "engines" in sys_info
     assert "encoder_diagnostics" in sys_info
-    assert sys_info["app_version"] == "4.3.0"
+    assert sys_info["app_version"] == "4.3.1"
 
-    bgm = client.get("/api/bgm-list").json()
+    bgm_resp = client.get("/api/bgm-list")
+    bgm = bgm_resp.json()
     assert len(bgm["tracks"]) == 12
+    assert "no-store" not in (bgm_resp.headers.get("cache-control") or "")
+
+    for ui_path in ("/", "/app.js", "/styles.css"):
+        r = client.get(ui_path)
+        assert r.status_code == 200, f"Expected 200 for {ui_path}, got {r.status_code}"
+        cc = (r.headers.get("cache-control") or "").lower()
+        assert "no-store" in cc and "no-cache" in cc, f"Missing no-cache header on {ui_path}: {cc}"
+        assert (r.headers.get("pragma") or "").lower() == "no-cache"
 
     cfg = client.get("/api/config").json()
     assert "gemini_api_key" not in cfg  # never leak raw key in GET
@@ -164,7 +175,7 @@ def test_api_endpoints_and_security():
         r = client.get(bad_path)
         assert r.status_code in (400, 404), f"Expected 400/404 for {bad_path}, got {r.status_code}"
 
-    # Verify default descriptive preset label and v4.2.0/v4.3.0 UI markers
+    # Verify default descriptive preset label and v4.2.0/v4.3.0/v4.3.1 UI markers
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     assert "3단 분할 클린 헤더" in html
@@ -172,9 +183,10 @@ def test_api_endpoints_and_security():
     for marker in (
         "studioModeBar", "tab-insert", "addScriptureOverlay", "addImageOverlay",
         "fullRangeTrack", "energyWaveCanvas", "rangeHandleStart", "rangeHandleEnd", "autoApplyRecPreset",
+        "v4.3.1", "./styles.css?v=4.3.1", "./app.js?v=4.3.1", "shutdownBtn", "shutdownServer", "serverStoppedOverlay",
     ):
         assert marker in html, f"Missing HTML marker: {marker}"
-    for marker in ("worshipLyricCinema", "eventChristmasGold", "normalizeMultilineText"):
+    for marker in ("worshipLyricCinema", "eventChristmasGold", "normalizeMultilineText", "shutdownServer"):
         assert marker in js, f"Missing JS marker: {marker}"
 
 
@@ -602,15 +614,15 @@ def test_ffmpeg_outro_styles_and_transitions(o_style, o_trans):
         thumb_path.unlink(missing_ok=True)
 
 
-def test_updater_helpers_and_api(monkeypatch):
+def test_updater_helpers_and_api(monkeypatch, tmp_path):
     import io as _io
     import updater
 
-    assert updater.parse_semver("v4.3.0") == (4, 3, 0)
+    assert updater.parse_semver("v4.3.1") == (4, 3, 1)
     assert updater.parse_semver("4.4") == (4, 4, 0)
-    assert updater.is_newer_version("4.4.0", "4.3.0") is True
-    assert updater.is_newer_version("4.3.0", "4.3.0") is False
-    assert updater.is_newer_version("4.2.9", "4.3.0") is False
+    assert updater.is_newer_version("4.4.0", "4.3.1") is True
+    assert updater.is_newer_version("4.3.1", "4.3.1") is False
+    assert updater.is_newer_version("4.3.0", "4.3.1") is False
 
     assets = [
         {"name": "SermonShortsStudio_v4.4.0_Windows_Setup.exe", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.4.0/win.exe", "size": 100 * 1024 * 1024},
@@ -636,6 +648,12 @@ def test_updater_helpers_and_api(monkeypatch):
     }).encode("utf-8")
 
     class _FakeRespCtx(_io.BytesIO):
+        def __init__(self, data: bytes, url: str = ""):
+            super().__init__(data)
+            self._url = url
+            self.headers = {"Content-Length": str(len(data))}
+        def geturl(self):
+            return self._url
         def __enter__(self):
             return self
         def __exit__(self, *args):
@@ -647,7 +665,72 @@ def test_updater_helpers_and_api(monkeypatch):
     assert res["ok"] is True
     assert res["update_available"] is True
     assert res["latest_version"] == "4.4.0"
-    assert res["current_version"] == "4.3.0"
+    assert res["current_version"] == "4.3.1"
+
+    # Verify macOS .dmg update sets should_shutdown=True so Applications overwrite won't collide
+    dmg_url = "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.4.0/arm.dmg"
+    dmg_bytes = b"0" * (120 * 1024)
+    opened_cmds = []
+    monkeypatch.setattr(updater, "UPDATES_DIR", tmp_path / "updates")
+    monkeypatch.setattr(updater.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(updater.subprocess, "Popen", lambda cmd, **kw: opened_cmds.append(cmd))
+    monkeypatch.setattr(updater.urllib.request, "urlopen", lambda req, timeout=180: _FakeRespCtx(dmg_bytes, dmg_url))
+    dmg_res = updater.download_and_launch_update(dmg_url, "SermonShortsStudio_v4.4.0_Mac_AppleSilicon_arm64.dmg")
+    assert dmg_res["action"] == "dmg_opened"
+    assert dmg_res["should_shutdown"] is True
+    assert opened_cmds and opened_cmds[0][0] == "open"
+
+
+def test_launcher_version_aware_port_reuse(monkeypatch, tmp_path):
+    import sys as _sys
+    import launcher
+
+    live_exe = tmp_path / "SermonShortsStudio"
+    live_exe.write_text("#!/bin/sh\n", encoding="utf-8")
+    missing_exe = tmp_path / "DeletedOldApp"
+
+    monkeypatch.setattr(_sys, "executable", str(live_exe))
+    monkeypatch.setattr(_sys, "frozen", False, raising=False)
+
+    # 1. Matching version + existing exe -> reuse port without stopping
+    stopped_calls = []
+    monkeypatch.setattr(
+        launcher,
+        "_probe_our_server",
+        lambda p: {"version": "4.3.1", "pid": 111, "exe": str(live_exe)} if p == 8000 else None,
+    )
+    monkeypatch.setattr(launcher, "_port_free", lambda p: p != 8000)
+    monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), True)[1])
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.1") == (8000, True)
+    assert stopped_calls == []
+
+    # 2. Mismatched old version (4.0.0 vs 4.3.1) -> stop stale server and reclaim 8000
+    stopped_calls.clear()
+    monkeypatch.setattr(
+        launcher,
+        "_probe_our_server",
+        lambda p: {"version": "4.0.0", "pid": 222, "exe": str(live_exe)} if p == 8000 else None,
+    )
+    monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), True)[1])
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.1") == (8000, False)
+    assert len(stopped_calls) == 1 and stopped_calls[0][0] == 8000
+
+    # 3. Mismatched old version that fails to stop -> skip 8000 and pick 8001 (never reuse stale)
+    stopped_calls.clear()
+    monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), False)[1])
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.1") == (8001, False)
+    assert len(stopped_calls) == 1 and stopped_calls[0][0] == 8000
+
+    # 4. Same version but deleted exe path -> stop stale zombie and reclaim 8000
+    stopped_calls.clear()
+    monkeypatch.setattr(
+        launcher,
+        "_probe_our_server",
+        lambda p: {"version": "4.3.1", "pid": 333, "exe": str(missing_exe)} if p == 8000 else None,
+    )
+    monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), True)[1])
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.1") == (8000, False)
+    assert len(stopped_calls) == 1 and stopped_calls[0][0] == 8000
 
 
 def test_media_upload_list_delete_and_security():
