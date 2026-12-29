@@ -1225,10 +1225,26 @@ def reanalyze_job(job_id: str, req: ReanalyzeRequest):
             target_mode = (req.studio_mode or data.get("studio_mode", "sermon")).strip().lower()
             source_mp4 = job_dir / "source.mp4"
 
-            # Worship / Event always re-run full-video multimodal director (or local energy fallback if no Gemini key)
-            if target_mode in ("worship", "event") or not segs:
+            is_truncated_sermon = False
+            if target_mode == "sermon" and segs and source_mp4.exists():
+                total_dur = float(data.get("duration_sec") or probe_duration(source_mp4) or 0.0)
+                max_seg_end = max((float(s.get("end", 0.0)) for s in segs), default=0.0)
+                if total_dur >= 300.0 and max_seg_end < total_dur * 0.45:
+                    is_truncated_sermon = True
+
+            # Worship / Event always re-run full-video multimodal director (or local energy fallback if no Gemini key).
+            # Sermon mode also re-runs full STT if cached segments are missing or truncated.
+            if target_mode in ("worship", "event") or not segs or is_truncated_sermon:
                 if not source_mp4.exists():
                     raise RuntimeError("저장된 녹취록과 원본 영상이 모두 없습니다.")
+                if is_truncated_sermon:
+                    (job_dir / "stt_cache.json").unlink(missing_ok=True)
+                    set_progress(
+                        task_id,
+                        stage="음성 전체 재인식",
+                        percent=45,
+                        message="기존 녹취록이 앞부분만 저장되어 있어 전체 음성을 다시 인식합니다...",
+                    )
                 job_data = _extract_audio_and_transcribe(
                     task_id=task_id, job_dir=job_dir, source_mp4=source_mp4,
                     video_title=data.get("video_title", "영상"),

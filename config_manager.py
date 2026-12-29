@@ -40,7 +40,7 @@ def _resolve_user_config_dir() -> Path:
     return Path(os.getenv("XDG_DATA_HOME", str(Path.home() / ".local" / "share"))) / "SermonShortsStudio"
 
 
-APP_VERSION = "4.3.2"
+APP_VERSION = "4.3.3"
 GITHUB_REPO = "Roy-Chuu/sermon-shorts-studio"
 
 USER_CONFIG_DIR: Path = _resolve_user_config_dir()

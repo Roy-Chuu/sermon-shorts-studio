@@ -140,7 +140,7 @@ def test_api_endpoints_and_security():
     client = TestClient(app_module.app)
     health = client.get("/api/health").json()
     assert health["ok"] is True
-    assert health["version"] == "4.3.2"
+    assert health["version"] == "4.3.3"
     assert isinstance(health.get("pid"), int) and health["pid"] > 0
     assert isinstance(health.get("exe"), str) and len(health["exe"]) > 0
 
@@ -148,7 +148,7 @@ def test_api_endpoints_and_security():
     assert "encoders" in sys_info and "engines" in sys_info
     assert "encoder_diagnostics" in sys_info
     assert "install_warning" in sys_info and isinstance(sys_info["install_warning"], dict)
-    assert sys_info["app_version"] == "4.3.2"
+    assert sys_info["app_version"] == "4.3.3"
 
     bgm_resp = client.get("/api/bgm-list")
     bgm = bgm_resp.json()
@@ -184,7 +184,7 @@ def test_api_endpoints_and_security():
     for marker in (
         "studioModeBar", "tab-insert", "addScriptureOverlay", "addImageOverlay",
         "fullRangeTrack", "energyWaveCanvas", "rangeHandleStart", "rangeHandleEnd", "autoApplyRecPreset",
-        "v4.3.2", "./styles.css?v=4.3.2", "./app.js?v=4.3.2", "shutdownBtn", "shutdownServer", "serverStoppedOverlay",
+        "v4.3.3", "./styles.css?v=4.3.3", "./app.js?v=4.3.3", "shutdownBtn", "shutdownServer", "serverStoppedOverlay",
         "installWarnBanner",
     ):
         assert marker in html, f"Missing HTML marker: {marker}"
@@ -398,7 +398,7 @@ def test_ensure_dirs_syncs_bundled_binaries_and_install_warnings(tmp_path, monke
 
     # Install location warnings (macOS frozen vs safe/non-frozen)
     dmg_w = config_manager.get_install_location_warning(
-        exe_path="/Volumes/SermonShortsStudio v4.3.2/SermonShortsStudio.app/Contents/MacOS/SermonShortsStudio",
+        exe_path="/Volumes/SermonShortsStudio v4.3.3/SermonShortsStudio.app/Contents/MacOS/SermonShortsStudio",
         system="Darwin",
         is_frozen=True,
     )
@@ -715,11 +715,11 @@ def test_updater_helpers_and_api(monkeypatch, tmp_path):
     import io as _io
     import updater
 
-    assert updater.parse_semver("v4.3.2") == (4, 3, 2)
+    assert updater.parse_semver("v4.3.3") == (4, 3, 3)
     assert updater.parse_semver("4.4") == (4, 4, 0)
-    assert updater.is_newer_version("4.4.0", "4.3.2") is True
-    assert updater.is_newer_version("4.3.2", "4.3.2") is False
-    assert updater.is_newer_version("4.3.1", "4.3.2") is False
+    assert updater.is_newer_version("4.4.0", "4.3.3") is True
+    assert updater.is_newer_version("4.3.3", "4.3.3") is False
+    assert updater.is_newer_version("4.3.2", "4.3.3") is False
 
     assets = [
         {"name": "SermonShortsStudio_v4.4.0_Windows_Setup.exe", "browser_download_url": "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.4.0/win.exe", "size": 100 * 1024 * 1024},
@@ -762,7 +762,7 @@ def test_updater_helpers_and_api(monkeypatch, tmp_path):
     assert res["ok"] is True
     assert res["update_available"] is True
     assert res["latest_version"] == "4.4.0"
-    assert res["current_version"] == "4.3.2"
+    assert res["current_version"] == "4.3.3"
 
     # Verify macOS .dmg update sets should_shutdown=True so Applications overwrite won't collide
     dmg_url = "https://github.com/Roy-Chuu/sermon-shorts-studio/releases/download/v4.4.0/arm.dmg"
@@ -794,14 +794,14 @@ def test_launcher_version_aware_port_reuse(monkeypatch, tmp_path):
     monkeypatch.setattr(
         launcher,
         "_probe_our_server",
-        lambda p: {"version": "4.3.2", "pid": 111, "exe": str(live_exe)} if p == 8000 else None,
+        lambda p: {"version": "4.3.3", "pid": 111, "exe": str(live_exe)} if p == 8000 else None,
     )
     monkeypatch.setattr(launcher, "_port_free", lambda p: p != 8000)
     monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), True)[1])
-    assert launcher.find_or_reuse_port(8000, expected_version="4.3.2") == (8000, True)
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.3") == (8000, True)
     assert stopped_calls == []
 
-    # 2. Mismatched old version (4.0.0 vs 4.3.2) -> stop stale server and reclaim 8000
+    # 2. Mismatched old version (4.0.0 vs 4.3.3) -> stop stale server and reclaim 8000
     stopped_calls.clear()
     monkeypatch.setattr(
         launcher,
@@ -809,13 +809,13 @@ def test_launcher_version_aware_port_reuse(monkeypatch, tmp_path):
         lambda p: {"version": "4.0.0", "pid": 222, "exe": str(live_exe)} if p == 8000 else None,
     )
     monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), True)[1])
-    assert launcher.find_or_reuse_port(8000, expected_version="4.3.2") == (8000, False)
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.3") == (8000, False)
     assert len(stopped_calls) == 1 and stopped_calls[0][0] == 8000
 
     # 3. Mismatched old version that fails to stop -> skip 8000 and pick 8001 (never reuse stale)
     stopped_calls.clear()
     monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), False)[1])
-    assert launcher.find_or_reuse_port(8000, expected_version="4.3.2") == (8001, False)
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.3") == (8001, False)
     assert len(stopped_calls) == 1 and stopped_calls[0][0] == 8000
 
     # 4. Same version but deleted exe path -> stop stale zombie and reclaim 8000
@@ -823,10 +823,10 @@ def test_launcher_version_aware_port_reuse(monkeypatch, tmp_path):
     monkeypatch.setattr(
         launcher,
         "_probe_our_server",
-        lambda p: {"version": "4.3.2", "pid": 333, "exe": str(missing_exe)} if p == 8000 else None,
+        lambda p: {"version": "4.3.3", "pid": 333, "exe": str(missing_exe)} if p == 8000 else None,
     )
     monkeypatch.setattr(launcher, "_stop_stale_server", lambda p, info=None: (stopped_calls.append((p, info)), True)[1])
-    assert launcher.find_or_reuse_port(8000, expected_version="4.3.2") == (8000, False)
+    assert launcher.find_or_reuse_port(8000, expected_version="4.3.3") == (8000, False)
     assert len(stopped_calls) == 1 and stopped_calls[0][0] == 8000
 
 
@@ -1282,6 +1282,246 @@ def test_job_timeline_endpoint_and_direct_edit_multiclip(tmp_path):
     finally:
         if job_id:
             shutil.rmtree(JOBS_DIR / job_id, ignore_errors=True)
+
+
+def _make_synthetic_sermon_segments(count: int = 300, seg_dur: float = 8.0):
+    segs = []
+    for i in range(count):
+        st = round(i * seg_dur, 2)
+        en = round((i + 1) * seg_dur, 2)
+        segs.append({
+            "id": i,
+            "start": st,
+            "end": en,
+            "text": f"오늘 함께 나누는 {i + 1}번째 은혜의 말씀은 하나님께서 끝까지 동행하신다는 약속입니다.",
+            "raw_text": f"오늘 함께 나누는 {i + 1}번째 은혜의 말씀은 하나님께서 끝까지 동행하신다는 약속입니다.",
+        })
+    return segs
+
+
+def test_sermon_recommend_resolves_seconds_as_seg_id_without_front_collapse(monkeypatch):
+    import stt_ai
+
+    segs = _make_synthetic_sermon_segments(count=300, seg_dur=8.0)  # 0..2400s, max_id=299
+    monkeypatch.setattr(stt_ai, "get_gemini_client", lambda: object())
+    monkeypatch.setattr(stt_ai, "load_config", lambda: {"gemini_model": "gemini-3.5-flash-lite", "gemini_thinking_level": "LOW"})
+
+    calls = []
+
+    def fake_call(client, model, contents, schema=None, thinking_level=None, **kw):
+        calls.append((contents, thinking_level))
+        # Simulate Gemini outputting seconds (>299) instead of seg_id
+        payload = {
+            "sermon_date": "2026.12.27",
+            "scripture": "시편 23:1-6",
+            "sermon_title": "여호와는 나의 목자",
+            "clips": [
+                {"zone": 1, "badge": "본문 서론", "title": "두려움 없는 {c}시작{/c}", "reason": "r1", "start_seg_id": 320, "end_seg_id": 370, "recommended_preset": "splitCleanHeader"},
+                {"zone": 2, "badge": "전개 1", "title": "푸른 풀밭의 {c}위로{/c}", "reason": "r2", "start_seg_id": 820, "end_seg_id": 870, "recommended_preset": "coralBadge"},
+                {"zone": 3, "badge": "핵심 전개", "title": "사망의 골짜기 {c}동행{/c}", "reason": "r3", "start_seg_id": 1300, "end_seg_id": 1350, "recommended_preset": "forestSerif"},
+                {"zone": 4, "badge": "클라이맥스", "title": "주의 지팡이와 {c}막대기{/c}", "reason": "r4", "start_seg_id": 1760, "end_seg_id": 1810, "recommended_preset": "yellowImpact"},
+                {"zone": 5, "badge": "결론", "title": "영원한 집의 {c}소망{/c}", "reason": "r5", "start_seg_id": 2180, "end_seg_id": 2230, "recommended_preset": "navyClassic"},
+            ],
+            "corrections": [],
+        }
+        return _FakeResp(json.dumps(payload, ensure_ascii=False)), model
+
+    monkeypatch.setattr(stt_ai, "_call_gemini_safe", fake_call)
+    res = stt_ai.recommend_clips_with_gemini(
+        video_title="주일 설교 테스트",
+        raw_segments=segs,
+        min_sec=40,
+        max_sec=80,
+        studio_mode="sermon",
+    )
+    clips = res["clips"]
+    assert len(clips) == 5
+    # Verify NONE collapsed to 00:00 and timestamps match approximate seconds
+    assert clips[0]["start"] == pytest.approx(320.0, abs=16.0)
+    assert clips[-1]["end"] > 2000.0
+    assert [c["start"] for c in clips] == sorted(c["start"] for c in clips)
+    # Thinking level promoted from LOW to MEDIUM for long sermons (>=80 segs)
+    assert calls[0][1] == "MEDIUM"
+    assert len(calls) == 1
+
+
+def test_sermon_recommend_front_clustering_triggers_zoned_retry(monkeypatch):
+    import stt_ai
+
+    segs = _make_synthetic_sermon_segments(count=300, seg_dur=8.0)  # 0..2400s
+    monkeypatch.setattr(stt_ai, "get_gemini_client", lambda: object())
+    monkeypatch.setattr(stt_ai, "load_config", lambda: {"gemini_model": "gemini-3.5-flash-lite", "gemini_thinking_level": "LOW"})
+
+    prompts = []
+
+    def fake_call(client, model, contents, schema=None, thinking_level=None, **kw):
+        prompts.append(contents)
+        if len(prompts) == 1:
+            # All 5 clips front-clustered in 0..180s (seg IDs 0..22)
+            payload = {
+                "sermon_date": "2026.12.27",
+                "scripture": "누가복음 2:1-20",
+                "sermon_title": "큰 기쁨의 소식",
+                "clips": [
+                    {"zone": 1, "badge": "앞1", "title": "인사 {c}하나{/c}", "reason": "r1", "start_seg_id": 0, "end_seg_id": 5},
+                    {"zone": 1, "badge": "앞2", "title": "인사 {c}둘{/c}", "reason": "r2", "start_seg_id": 6, "end_seg_id": 11},
+                    {"zone": 1, "badge": "앞3", "title": "인사 {c}셋{/c}", "reason": "r3", "start_seg_id": 12, "end_seg_id": 17},
+                    {"zone": 1, "badge": "앞4", "title": "인사 {c}넷{/c}", "reason": "r4", "start_seg_id": 18, "end_seg_id": 23},
+                    {"zone": 1, "badge": "앞5", "title": "인사 {c}다섯{/c}", "reason": "r5", "start_seg_id": 24, "end_seg_id": 29},
+                ],
+                "corrections": [],
+            }
+        else:
+            # Retry properly spreads across all 5 zones
+            payload = {
+                "sermon_date": "2026.12.27",
+                "scripture": "누가복음 2:1-20",
+                "sermon_title": "큰 기쁨의 소식",
+                "clips": [
+                    {"zone": 1, "badge": "서론", "title": "구간1 {c}핵심{/c}", "reason": "z1", "start_seg_id": 15, "end_seg_id": 21},
+                    {"zone": 2, "badge": "전개1", "title": "구간2 {c}핵심{/c}", "reason": "z2", "start_seg_id": 75, "end_seg_id": 81},
+                    {"zone": 3, "badge": "중반", "title": "구간3 {c}핵심{/c}", "reason": "z3", "start_seg_id": 135, "end_seg_id": 141},
+                    {"zone": 4, "badge": "중후반", "title": "구간4 {c}핵심{/c}", "reason": "z4", "start_seg_id": 195, "end_seg_id": 201},
+                    {"zone": 5, "badge": "결론", "title": "구간5 {c}핵심{/c}", "reason": "z5", "start_seg_id": 255, "end_seg_id": 261},
+                ],
+                "corrections": [],
+            }
+        return _FakeResp(json.dumps(payload, ensure_ascii=False)), model
+
+    monkeypatch.setattr(stt_ai, "_call_gemini_safe", fake_call)
+    res = stt_ai.recommend_clips_with_gemini(
+        video_title="성탄 주일 설교",
+        raw_segments=segs,
+        min_sec=40,
+        max_sec=80,
+        studio_mode="sermon",
+    )
+
+    assert len(prompts) == 2
+    # Check 1st prompt formatting (#id [mm:ss] + 5 zone banners, no raw float seconds)
+    for zn in range(1, 6):
+        assert f"=== [구간 {zn}/5:" in prompts[0]
+    assert "#0 [00:00]" in prompts[0]
+    assert "(0.0s~8.0s)" not in prompts[0]
+    # Check 2nd prompt has strict zone mandate
+    assert "강제 구간 배정" in prompts[1]
+    assert "구간 5/5" in prompts[1]
+
+    clips = res["clips"]
+    assert len(clips) == 5
+    assert [c["start"] for c in clips] == sorted(c["start"] for c in clips)
+    assert clips[-1]["end"] > 1800.0
+    assert sum(1 for c in clips if c["start"] >= 900.0) >= 3
+    for i in range(len(clips) - 1):
+        assert not stt_ai._clips_overlap(clips[i]["start"], clips[i]["end"], clips[i + 1]["start"], clips[i + 1]["end"])
+
+
+def test_sermon_recommend_deterministic_rescue_when_both_attempts_front_cluster(monkeypatch):
+    import stt_ai
+
+    segs = _make_synthetic_sermon_segments(count=300, seg_dur=8.0)  # 0..2400s
+    monkeypatch.setattr(stt_ai, "get_gemini_client", lambda: object())
+    monkeypatch.setattr(stt_ai, "load_config", lambda: {"gemini_model": "gemini-3.5-flash-lite", "gemini_thinking_level": "LOW"})
+
+    def fake_always_front(client, model, contents, schema=None, thinking_level=None, **kw):
+        payload = {
+            "sermon_date": "2026.12.27",
+            "scripture": "로마서 8:28",
+            "sermon_title": "합력하여 선을 이루시는 하나님",
+            "clips": [
+                {"zone": 1, "badge": "앞1", "title": "서론 {c}하나{/c}", "reason": "r1", "start_seg_id": 0, "end_seg_id": 5},
+                {"zone": 1, "badge": "앞2", "title": "서론 {c}둘{/c}", "reason": "r2", "start_seg_id": 6, "end_seg_id": 11},
+                {"zone": 1, "badge": "앞3", "title": "서론 {c}셋{/c}", "reason": "r3", "start_seg_id": 12, "end_seg_id": 17},
+                {"zone": 1, "badge": "앞4", "title": "서론 {c}넷{/c}", "reason": "r4", "start_seg_id": 1, "end_seg_id": 6},
+                {"zone": 1, "badge": "앞5", "title": "서론 {c}다섯{/c}", "reason": "r5", "start_seg_id": 2, "end_seg_id": 7},
+            ],
+            "corrections": [],
+        }
+        return _FakeResp(json.dumps(payload, ensure_ascii=False)), model
+
+    monkeypatch.setattr(stt_ai, "_call_gemini_safe", fake_always_front)
+    res = stt_ai.recommend_clips_with_gemini(
+        video_title="로마서 강해",
+        raw_segments=segs,
+        min_sec=40,
+        max_sec=80,
+        studio_mode="sermon",
+    )
+    clips = res["clips"]
+    assert len(clips) == 5
+    assert [c["start"] for c in clips] == sorted(c["start"] for c in clips)
+    assert clips[-1]["end"] > 1800.0
+    for c in clips:
+        assert c["badge"]
+        assert c["title"]
+        assert c["subtitles"]
+        assert c["recommended_preset"]
+    for i in range(len(clips) - 1):
+        assert not stt_ai._clips_overlap(clips[i]["start"], clips[i]["end"], clips[i + 1]["start"], clips[i + 1]["end"])
+
+
+def test_reanalyze_truncated_sermon_retriggers_stt(monkeypatch):
+    import shutil
+    import time
+
+    job_id = "tsttrunc"
+    job_dir = JOBS_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        (job_dir / "source.mp4").write_bytes(b"fake-mp4")
+        stale_cache = job_dir / "stt_cache.json"
+        stale_cache.write_text('{"chunks": {"0": []}}', encoding="utf-8")
+        (job_dir / "job.json").write_text(
+            json.dumps({
+                "job_id": job_id,
+                "video_title": "잘린 설교 테스트",
+                "duration_sec": 2400.0,
+                "studio_mode": "sermon",
+                "segments": [
+                    {"id": 0, "start": 0.0, "end": 60.0, "text": "앞부분 1"},
+                    {"id": 1, "start": 60.0, "end": 180.0, "text": "앞부분 2"},
+                ],
+                "words": [],
+                "clips": [],
+            }, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+        called = {"count": 0}
+
+        def fake_extract(**kwargs):
+            called["count"] += 1
+            return {
+                "job_id": job_id,
+                "video_title": "잘린 설교 테스트",
+                "duration_sec": 2400.0,
+                "studio_mode": "sermon",
+                "analysis_engine": "stt_ai",
+                "segments": _make_synthetic_sermon_segments(count=10, seg_dur=240.0),
+                "clips": [],
+                "applied_corrections": 0,
+            }
+
+        monkeypatch.setattr(app_module, "_extract_audio_and_transcribe", fake_extract)
+        client = TestClient(app_module.app)
+        r = client.post(
+            f"/api/jobs/{job_id}/reanalyze",
+            json={"min_sec": 40, "max_sec": 80, "studio_mode": "sermon"},
+        )
+        assert r.status_code == 200
+        tid = r.json()["task_id"]
+        prog = None
+        for _ in range(50):
+            prog = client.get(f"/api/progress/{tid}").json()
+            if prog.get("status") in ("done", "error"):
+                break
+            time.sleep(0.05)
+        assert prog is not None and prog["status"] == "done", f"Unexpected progress: {prog}"
+        assert called["count"] == 1
+        assert not stale_cache.exists()
+    finally:
+        shutil.rmtree(job_dir, ignore_errors=True)
+
 
 
 

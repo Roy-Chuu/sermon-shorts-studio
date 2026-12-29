@@ -12,9 +12,9 @@
 
 | 운영체제 | 내려받을 파일 | 대상 기기 |
 | --- | --- | --- |
-| **Windows** | `SermonShortsStudio_v4.3.2_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
-| **macOS (최신 맥)** | `SermonShortsStudio_v4.3.2_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
-| **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.3.2_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
+| **Windows** | `SermonShortsStudio_v4.3.3_Windows_Setup.exe` | Windows 10 / 11 (64-bit) |
+| **macOS (최신 맥)** | `SermonShortsStudio_v4.3.3_Mac_AppleSilicon_arm64.dmg` | M1 · M2 · M3 · M4 등 Apple Silicon Mac |
+| **macOS (구형 인텔 맥)** | `SermonShortsStudio_v4.3.3_Mac_Intel_x86_64.dmg` | 2020년 이전 Intel 프로세서 Mac |
 
 > **내 Mac 확인법**: 화면 왼쪽 위 ** → 이 Mac에 관하여**에서 **칩(Apple M1~M4)**이면 `AppleSilicon_arm64.dmg`, **프로세서(Intel)**이면 `Intel_x86_64.dmg`를 선택하세요.
 
@@ -56,6 +56,13 @@ API 키는 프로그램이 **Google·Groq의 무료 AI 기능**을 안전하게 
 - **보안·유지**: 본인의 키는 타인에게 공유하지 마세요. 앱을 업데이트해도 키는 사용자 데이터 폴더에 안전하게 유지됩니다.
 
 ---
+
+## 🎯 v4.3.3 설교 구간 추천 정확도 핫픽스
+- **설교 쇼츠 초반 편중(제일 앞 5구간 몰림) 버그 완전 해결**:
+  - 녹취록 세그먼트 번호(`#번호 [MM:SS]`) 포맷 정리 및 **초(시간) 단위 오입력 자동 변환**을 적용해, AI가 시간 숫자를 잘못 출력해도 `00:00`으로 붕괴되지 않습니다.
+  - 긴 설교를 **5개 시간 구간(`구간 1/5` 초반·서론 ~ `구간 5/5` 결론·적용)**으로 명확히 나누어 AI에 전달하고, 추론 예산(`MEDIUM`)을 확대해 프리셋 안내문으로 인한 초반 쏠림을 제거했습니다.
+  - 중복 클립 제거 + **초반 편중 감지 시 구간별 강제 재선별(자동 1회 재시도)** + **미포함 구간 자동 보정**을 추가해 항상 전체 설교 흐름에 고르게 분포된 5개 클립을 추천합니다.
+  - 장시간 설교 Groq Whisper **20분 단위 자동 분할** 및 **잘린 기존 녹취록 감지 시 자동 전체 재인식**을 추가했습니다. *(기존에 분석한 설교 작업은 업데이트 후 **`AI재추천`**만 누르면 바로 개선된 5구간을 받을 수 있습니다.)*
 
 ## 🛡️ v4.3.2 안정성 핫픽스
 - **내장 엔진(`ffmpeg` / `ffprobe` / `deno`) 영구 폴더 자동 동기화 + macOS 격리 해제**: 앱 실행 시 영구 데이터 폴더(`bin/`)로 원자적 복사·실행권한 부여·`com.apple.quarantine` 해제를 수행해 `.dmg`를 추출하거나 `.app`을 이동해도 `ffmpeg` 누락(`Errno 2`)이 발생하지 않습니다. (사용자 업데이트본 `yt-dlp`는 그대로 유지)
@@ -139,9 +146,9 @@ API 키는 프로그램이 **Google·Groq의 무료 AI 기능**을 안전하게 
 - **macOS / Linux**: `chmod +x run.sh && ./run.sh`
 
 ### 설치 파일 직접 빌드
-- **Windows**: `scripts\build_win.bat` (Inno Setup 6 설치 시 `release\SermonShortsStudio_v4.3.2_Windows_Setup.exe` 생성)
+- **Windows**: `scripts\build_win.bat` (Inno Setup 6 설치 시 `release\SermonShortsStudio_v4.3.3_Windows_Setup.exe` 생성)
 - **macOS**: `chmod +x scripts/build_mac.sh && ./scripts/build_mac.sh`
-- **GitHub Actions 자동 빌드**: GitHub **Actions → Build Windows & macOS Installers → Run workflow** 또는 `git tag v4.3.2 && git push origin v4.3.2`
+- **GitHub Actions 자동 빌드**: GitHub **Actions → Build Windows & macOS Installers → Run workflow** 또는 `git tag v4.3.3 && git push origin v4.3.3`
 
 ---
 

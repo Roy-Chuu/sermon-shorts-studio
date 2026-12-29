@@ -1,12 +1,12 @@
 ﻿[Setup]
 AppId={{7F6A3B94-4C81-4D2B-A96E-2E4A72004000}}
 AppName=설교 숏츠 스튜디오 v4
-AppVersion=4.3.2
+AppVersion=4.3.3
 AppPublisher=Sermon Shorts Studio
 DefaultDirName={localappdata}\Programs\SermonShortsStudio
 DefaultGroupName=설교 숏츠 스튜디오
 OutputDir=..\release
-OutputBaseFilename=SermonShortsStudio_v4.3.2_Windows_Setup
+OutputBaseFilename=SermonShortsStudio_v4.3.3_Windows_Setup
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 Compression=lzma2

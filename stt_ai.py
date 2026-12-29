@@ -320,6 +320,11 @@ def _split_audio_chunks(audio_mp3: Path, chunk_sec: int, out_dir: Path) -> List[
     offset = 0.0
     for f in files:
         d = _probe_audio_duration(f)
+        if d <= 0.0:
+            try:
+                d = max(1.0, min(float(chunk_sec) * 1.2, f.stat().st_size / 3000.0))
+            except Exception:
+                d = float(chunk_sec)
         chunks.append((f, offset))
         offset += d
     return chunks
@@ -369,6 +374,7 @@ def transcribe_groq(
 ) -> Tuple[List[dict], List[dict]]:
     groq_client = get_groq_client()
     size_mb = audio_mp3.stat().st_size / (1024 * 1024)
+    total_dur = _probe_audio_duration(audio_mp3)
 
     def _call_one(path: Path, offset: float) -> Tuple[List[dict], List[dict]]:
         with open(path, "rb") as af:
@@ -422,10 +428,10 @@ def transcribe_groq(
     all_segs: List[dict] = []
     all_words: List[dict] = []
 
-    if size_mb > 20.0:
-        # Automatically chunk long services (>~2h) to stay well under Groq's 25MB limit
+    if size_mb > 18.0 or total_dur > 1500.0:
+        # Chunk long sermons into 20-minute (1200s) slices to stay well under Groq limits and avoid single-shot truncation
         with tempfile.TemporaryDirectory(prefix="ss_groq_") as td:
-            chunks = _split_audio_chunks(audio_mp3, 2700, Path(td))
+            chunks = _split_audio_chunks(audio_mp3, 1200, Path(td))
             for i, (ch_path, offset) in enumerate(chunks):
                 if progress_cb:
                     progress_cb((i / max(1, len(chunks))) * 100.0, f"장시간 음성 분할 인식 중 ({i+1}/{len(chunks)})")
@@ -620,6 +626,11 @@ def transcribe_gemini_solo(
                 continue
 
             ch_dur = _probe_audio_duration(ch_path)
+            if ch_dur <= 1.0:
+                try:
+                    ch_dur = max(30.0, ch_path.stat().st_size / 3000.0)
+                except Exception:
+                    ch_dur = 300.0
             if progress_cb:
                 progress_cb(pct, f"Gemini 음성 인식 중 ({i+1}/{len(chunks)} 구간 · 약 {int(offset//60)}분 · {active_model})")
 
@@ -734,17 +745,18 @@ def transcribe_local_whisper(
 
 # ---------- Token-Saving Gemini Highlight Selection + Sparse Typo Proofreading ----------
 class HighlightClipSchema(BaseModel):
+    zone: int = Field(default=0, description="이 클립이 속한 타임라인 구간 번호 (1~5)")
     badge: str = Field(description="상단 소제목 또는 성경 본문 (10~20자, 핵심 질문/상황/본문)")
     title: str = Field(description="메인 큰 제목 (8~18자, 핵심 단어 하나에만 {c}단어{/c} 강조. 2줄 구성 시 실제 개행만 사용하고 \\n이나 /n 글자를 직접 적지 말 것)")
     reason: str = Field(description="이 구간이 숏츠로 좋은 이유 한 줄")
-    start_seg_id: int = Field(description="시작 세그먼트 id (정확히 녹취록 [id] 참조)")
-    end_seg_id: int = Field(description="종료 세그먼트 id (시작 id 이상)")
+    start_seg_id: int = Field(description="시작 세그먼트 #번호 정수 (녹취록의 #숫자만 입력, 초 단위 시간 절대 금지)")
+    end_seg_id: int = Field(description="종료 세그먼트 #번호 정수 (시작 번호 이상, 초 단위 시간 절대 금지)")
     recommended_preset: str = Field(default="", description="이 구간 분위기에 가장 잘 어울리는 프리셋 ID")
     preset_reason: str = Field(default="", description="이 프리셋을 추천한 이유 한 줄")
 
 
 class SubtitleCorrection(BaseModel):
-    seg_id: int = Field(description="오타/띄어쓰기/성경용어 수정이 필요한 세그먼트 id")
+    seg_id: int = Field(description="오타/띄어쓰기/성경용어 수정이 필요한 세그먼트 #번호 정수")
     corrected_text: str = Field(description="실제 발화를 요약·의역하지 않고 오타·성경용어·띄어쓰기만 고친 문장")
 
 
@@ -752,7 +764,7 @@ class SermonAnalysisResult(BaseModel):
     sermon_date: str = Field(default="", description="설교 날짜 (예: 2026.12.06). 없으면 빈 문자열")
     scripture: str = Field(default="", description="성경 본문 (예: 누가복음 1:5-25). 없으면 빈 문자열")
     sermon_title: str = Field(default="", description="원래 설교 제목. 없으면 빈 문자열")
-    clips: List[HighlightClipSchema] = Field(description="은혜롭고 메시지가 완결되는 숏츠 추천 구간 5개")
+    clips: List[HighlightClipSchema] = Field(description="은혜롭고 메시지가 완결되며 전체 타임라인에 고르게 분포된 숏츠 추천 구간 5개")
     corrections: List[SubtitleCorrection] = Field(
         default_factory=list,
         description="추천 5구간 내부에서 실제 오인식·성경 용어 오타·심한 띄어쓰기 오류가 있는 세그먼트만 선별 교정",
@@ -787,6 +799,493 @@ def _clamp_segment_range(segments: List[dict], start_idx: int, end_idx: int, min
     return s, e
 
 
+def _fmt_mmss(sec: float) -> str:
+    total = max(0, int(round(float(sec))))
+    h, rem = divmod(total, 3600)
+    m, s = divmod(rem, 60)
+    if h > 0:
+        return f"{h}:{m:02d}:{s:02d}"
+    return f"{m:02d}:{s:02d}"
+
+
+def _nearest_seg_idx_by_time(segments: List[dict], target_sec: float) -> int:
+    if not segments:
+        return 0
+    best_idx = 0
+    best_dist = float("inf")
+    for idx, seg in enumerate(segments):
+        st = float(seg.get("start", 0.0))
+        en = float(seg.get("end", st))
+        if st <= target_sec <= en:
+            return idx
+        mid = (st + en) * 0.5
+        dist = abs(mid - target_sec)
+        if dist < best_dist:
+            best_dist = dist
+            best_idx = idx
+    return best_idx
+
+
+def _resolve_seg_idx(
+    raw_val: Any,
+    segments: List[dict],
+    id_to_idx: Dict[int, int],
+    allow_time_fallback: bool = True,
+) -> Optional[int]:
+    """Parse segment id robustly (int/str/'#285'/'[285]') and convert mistaken seconds to nearest segment instead of 0."""
+    if not segments or raw_val is None or isinstance(raw_val, bool):
+        return None
+    num: Optional[float] = None
+    if isinstance(raw_val, (int, float)):
+        num = float(raw_val)
+    else:
+        cleaned = str(raw_val).strip().lstrip("#").strip("[](){}").strip()
+        if not cleaned:
+            return None
+        try:
+            num = float(cleaned)
+        except ValueError:
+            m = re.search(r"-?\d+(?:\.\d+)?", cleaned)
+            if not m:
+                return None
+            num = float(m.group(0))
+
+    int_val = int(round(num))
+    if int_val in id_to_idx:
+        return id_to_idx[int_val]
+
+    if allow_time_fallback and id_to_idx:
+        max_id = max(id_to_idx.keys())
+        last_end = float(segments[-1].get("end", 0.0))
+        if num > max_id and 0.0 <= num <= last_end + 15.0:
+            return _nearest_seg_idx_by_time(segments, num)
+
+    return max(0, min(len(segments) - 1, int_val))
+
+
+def _build_transcript_zones(segments: List[dict], num_zones: int = 5) -> List[dict]:
+    """Partition a long transcript into 5 balanced, non-empty, contiguous chronological zones."""
+    n = len(segments)
+    if n < 15 or num_zones < 2:
+        return []
+    t0 = float(segments[0].get("start", 0.0))
+    t1 = float(segments[-1].get("end", t0))
+    span = t1 - t0
+    if span < 240.0:
+        return []
+
+    labels_5 = ["초반·서론", "전개 1 (초중반)", "핵심 전개 (중반)", "클라이맥스 (중후반)", "결론·적용 (후반)"]
+    labels = labels_5 if num_zones == 5 else [f"구간 {k + 1}" for k in range(num_zones)]
+
+    # Attempt time-based partitioning first
+    buckets: List[List[int]] = [[] for _ in range(num_zones)]
+    for idx, seg in enumerate(segments):
+        mid = (float(seg.get("start", 0.0)) + float(seg.get("end", 0.0))) * 0.5
+        rel = max(0.0, min(0.999999, (mid - t0) / max(1e-6, span)))
+        z_idx = int(rel * num_zones)
+        buckets[z_idx].append(idx)
+
+    # Fall back to balanced index partitioning if any time bucket is empty
+    if any(len(b) == 0 for b in buckets):
+        buckets = []
+        for k in range(num_zones):
+            s_i = int((n * k) / num_zones)
+            e_i = int((n * (k + 1)) / num_zones) - 1
+            if k == num_zones - 1:
+                e_i = n - 1
+            e_i = max(s_i, e_i)
+            buckets.append(list(range(s_i, e_i + 1)))
+
+    zones: List[dict] = []
+    for k, idxs in enumerate(buckets):
+        s_idx, e_idx = idxs[0], idxs[-1]
+        zones.append({
+            "zone_num": k + 1,
+            "label": labels[k],
+            "start_idx": s_idx,
+            "end_idx": e_idx,
+            "start_seg_id": segments[s_idx]["id"],
+            "end_seg_id": segments[e_idx]["id"],
+            "start_sec": float(segments[s_idx]["start"]),
+            "end_sec": float(segments[e_idx]["end"]),
+        })
+    return zones
+
+
+def _format_zoned_transcript(segments: List[dict], zones: List[dict]) -> Tuple[str, str]:
+    """Format transcript cleanly as '#id [mm:ss] text' with zone divider banners."""
+    banner_by_start: Dict[int, str] = {}
+    overview_lines: List[str] = []
+    for z in zones:
+        s_mm = _fmt_mmss(z["start_sec"])
+        e_mm = _fmt_mmss(z["end_sec"])
+        overview_lines.append(
+            f"- 구간 {z['zone_num']}/{len(zones)} ({z['label']}): "
+            f"#{z['start_seg_id']} ~ #{z['end_seg_id']} ({s_mm} ~ {e_mm})"
+        )
+        banner_by_start[z["start_idx"]] = (
+            f"\n=== [구간 {z['zone_num']}/{len(zones)}: {z['label']} · "
+            f"#{z['start_seg_id']}~#{z['end_seg_id']} · {s_mm}~{e_mm}] ==="
+        )
+
+    lines: List[str] = []
+    for idx, s in enumerate(segments):
+        if idx in banner_by_start:
+            lines.append(banner_by_start[idx])
+        lines.append(f"#{s['id']} [{_fmt_mmss(s['start'])}] {s['text']}")
+
+    return "\n".join(overview_lines), "\n".join(lines).lstrip("\n")
+
+
+def _clips_overlap(a_start: float, a_end: float, b_start: float, b_end: float) -> bool:
+    ov = min(float(a_end), float(b_end)) - max(float(a_start), float(b_start))
+    min_dur = max(1.0, min(float(a_end) - float(a_start), float(b_end) - float(b_start)))
+    return ov > max(12.0, 0.35 * min_dur)
+
+
+def _zone_of_time(sec: float, zones: List[dict]) -> int:
+    for z in zones:
+        if z["start_sec"] <= sec <= z["end_sec"]:
+            return int(z["zone_num"])
+    if zones:
+        if sec < zones[0]["start_sec"]:
+            return int(zones[0]["zone_num"])
+        return int(zones[-1]["zone_num"])
+    return 0
+
+
+def _needs_spread_retry(clips: List[dict], segments: List[dict], zones: List[dict]) -> bool:
+    """Detect front-clustering or missing coverage across a 5-zone transcript."""
+    if len(zones) < 5 or not segments:
+        return False
+    if len(clips) < 4:
+        return True
+    t0 = float(segments[0].get("start", 0.0))
+    span = max(1.0, float(segments[-1].get("end", t0)) - t0)
+    mid_rels = [(((float(c["start"]) + float(c["end"])) * 0.5) - t0) / span for c in clips]
+    max_end_rel = max((float(c["end"]) - t0) / span for c in clips)
+    if max_end_rel < 0.52:
+        return True
+    if sum(1 for r in mid_rels if r < 0.28) >= 3:
+        return True
+    if sum(1 for r in mid_rels if r >= 0.45) < 2:
+        return True
+    return False
+
+
+def _apply_sparse_corrections(
+    corrections: List[dict],
+    corrected_segments: List[dict],
+    id_to_idx: Dict[int, int],
+) -> int:
+    applied = 0
+    for corr in (corrections or []):
+        idx = _resolve_seg_idx(corr.get("seg_id"), corrected_segments, id_to_idx, allow_time_fallback=False)
+        new_txt = normalize_multiline_text(corr.get("corrected_text"), single_line=True)
+        if idx is None or not new_txt:
+            continue
+        old_txt = corrected_segments[idx]["text"]
+        # Safety guard: reject extreme LLM truncation/summarization (>40% length drop)
+        if len(old_txt) >= 12 and len(new_txt) < len(old_txt) * 0.6:
+            continue
+        if new_txt != old_txt:
+            corrected_segments[idx]["text"] = new_txt
+            corrected_segments[idx]["corrected"] = True
+            applied += 1
+    return applied
+
+
+def _build_clip_from_range(
+    segments: List[dict],
+    s_idx: int,
+    e_idx: int,
+    words: Optional[List[dict]],
+    min_sec: int,
+    max_sec: int,
+    mode: str,
+    badge: str,
+    title: str,
+    reason: str,
+    rec_preset: str,
+    preset_reason: str,
+    zone_num: int = 0,
+) -> dict:
+    s_idx, e_idx = _clamp_segment_range(segments, s_idx, e_idx, min_sec, max_sec)
+    c_start = segments[s_idx]["start"]
+    c_end = segments[e_idx]["end"]
+    slice_segs = segments[s_idx : e_idx + 1]
+
+    # Prefer word-level grouping ONLY if no segment in slice was corrected;
+    # otherwise split corrected segments cleanly so Gemini typo fixes are always preserved.
+    has_corr = any(s.get("corrected") for s in slice_segs)
+    if words and not has_corr:
+        slice_words = [w for w in words if w["end"] > c_start and w["start"] < c_end]
+        subs = build_timed_captions(segments=slice_segs, words=slice_words, max_chars=18, max_lines=2, max_dur=4.2)
+    else:
+        subs = build_timed_captions(segments=slice_segs, words=None, max_chars=18, max_lines=2, max_dur=4.5)
+
+    rec_pid, rec_label = resolve_valid_preset(mode, str(rec_preset or ""))
+    clip = {
+        "badge": normalize_multiline_text(badge, single_line=True),
+        "title": normalize_multiline_text(title, single_line=False),
+        "reason": normalize_multiline_text(reason, single_line=True),
+        "start": c_start,
+        "end": c_end,
+        "start_seg_id": segments[s_idx]["id"],
+        "end_seg_id": segments[e_idx]["id"],
+        "subtitles": subs,
+        "recommended_preset": rec_pid,
+        "preset_label": rec_label,
+        "preset_reason": normalize_multiline_text(preset_reason, single_line=True),
+    }
+    if zone_num:
+        clip["zone"] = int(zone_num)
+    return clip
+
+
+def _materialize_raw_clips(
+    raw_clips: List[dict],
+    corrected_segments: List[dict],
+    id_to_idx: Dict[int, int],
+    words: Optional[List[dict]],
+    min_sec: int,
+    max_sec: int,
+    mode: str,
+    zones: List[dict],
+) -> List[dict]:
+    out: List[dict] = []
+    for raw_clip in (raw_clips or [])[:8]:
+        s_idx = _resolve_seg_idx(raw_clip.get("start_seg_id"), corrected_segments, id_to_idx, allow_time_fallback=True)
+        if s_idx is None:
+            continue
+        e_idx = _resolve_seg_idx(raw_clip.get("end_seg_id"), corrected_segments, id_to_idx, allow_time_fallback=True)
+        if e_idx is None:
+            e_idx = s_idx
+        if e_idx < s_idx:
+            s_idx, e_idx = e_idx, s_idx
+
+        cand_s, cand_e = _clamp_segment_range(corrected_segments, s_idx, e_idx, min_sec, max_sec)
+        c_start = corrected_segments[cand_s]["start"]
+        c_end = corrected_segments[cand_e]["end"]
+        if any(_clips_overlap(c_start, c_end, x["start"], x["end"]) for x in out):
+            continue
+
+        z_num = _zone_of_time((c_start + c_end) * 0.5, zones)
+        clip = _build_clip_from_range(
+            segments=corrected_segments,
+            s_idx=cand_s,
+            e_idx=cand_e,
+            words=words,
+            min_sec=min_sec,
+            max_sec=max_sec,
+            mode=mode,
+            badge=raw_clip.get("badge"),
+            title=raw_clip.get("title"),
+            reason=raw_clip.get("reason"),
+            rec_preset=raw_clip.get("recommended_preset"),
+            preset_reason=raw_clip.get("preset_reason"),
+            zone_num=z_num,
+        )
+        out.append(clip)
+        if len(out) >= 5:
+            break
+    return out
+
+
+def _select_balanced_clips(
+    primary_clips: List[dict],
+    secondary_clips: List[dict],
+    zones: List[dict],
+    target_count: int = 5,
+) -> List[dict]:
+    """Pick at most 1 non-overlapping clip per zone preferring primary_clips; fill missing zones via rescue."""
+    selected: List[dict] = []
+
+    if len(zones) >= 5:
+        for z_num in range(1, len(zones) + 1):
+            for pool in (primary_clips, secondary_clips):
+                match = next(
+                    (
+                        c for c in pool
+                        if _zone_of_time((c["start"] + c["end"]) * 0.5, zones) == z_num
+                        and not any(_clips_overlap(c["start"], c["end"], s["start"], s["end"]) for s in selected)
+                    ),
+                    None,
+                )
+                if match is not None:
+                    selected.append(match)
+                    break
+        return selected[:target_count]
+
+    for c in (list(primary_clips) + list(secondary_clips)):
+        if len(selected) >= target_count:
+            break
+        if any(_clips_overlap(c["start"], c["end"], s["start"], s["end"]) for s in selected):
+            continue
+        selected.append(c)
+
+    return selected[:target_count]
+
+
+def _extract_auto_title(slice_segs: List[dict], fallback_label: str) -> str:
+    """Create a concise readable title with one {c}...{/c} highlight from the most substantive sentence."""
+    best = ""
+    for seg in slice_segs:
+        txt = normalize_multiline_text(seg.get("text", ""), single_line=True)
+        for sent in re.split(r"[.?!]\s*", txt):
+            s = sent.strip(" ,;:\"'")
+            if 10 <= len(s) <= 28 and len(s) > len(best):
+                best = s
+    if not best and slice_segs:
+        best = normalize_multiline_text(slice_segs[0].get("text", ""), single_line=True)[:22].strip()
+    if not best:
+        return f"{{c}}{fallback_label}{{/c}}"
+
+    words = best.split()
+    if len(words) > 4:
+        words = words[:4]
+    if len(words) >= 2:
+        key_idx = max(range(len(words)), key=lambda i: len(words[i]))
+        words[key_idx] = f"{{c}}{words[key_idx]}{{/c}}"
+        return " ".join(words)[:32]
+    return f"{{c}}{best[:18]}{{/c}}"
+
+
+def _rescue_uncovered_zones(
+    clips: List[dict],
+    corrected_segments: List[dict],
+    words: Optional[List[dict]],
+    min_sec: int,
+    max_sec: int,
+    mode: str,
+    zones: List[dict],
+    target_count: int = 5,
+) -> List[dict]:
+    """Deterministically fill uncovered zones with the densest non-overlapping substantive window."""
+    if len(zones) < 5 or not corrected_segments:
+        return clips
+
+    result = list(clips)
+
+    # Always prune duplicate-zone clips if front-clustering / poor spread persists, so uncovered zones get filled
+    if _needs_spread_retry(result, corrected_segments, zones):
+        pruned: List[dict] = []
+        seen_zones = set()
+        for c in sorted(result, key=lambda x: (-_zone_of_time((x["start"] + x["end"]) * 0.5, zones), x["start"])):
+            zn = _zone_of_time((c["start"] + c["end"]) * 0.5, zones)
+            if zn in seen_zones:
+                continue
+            seen_zones.add(zn)
+            pruned.append(c)
+        result = pruned
+
+    covered = {_zone_of_time((c["start"] + c["end"]) * 0.5, zones) for c in result}
+    target_dur = (float(min_sec) + float(max_sec)) * 0.5
+    zone_map = {z["zone_num"]: z for z in zones}
+    fill_order = [3, 4, 5, 2, 1]
+
+    for zn in fill_order:
+        if len(result) >= target_count:
+            break
+        if zn in covered or zn not in zone_map:
+            continue
+        z = zone_map[zn]
+        z_start_i = z["start_idx"]
+        z_end_i = z["end_idx"]
+        if z_end_i < z_start_i:
+            continue
+
+        best_score = -1.0
+        best_range: Optional[Tuple[int, int]] = None
+        step = max(1, (z_end_i - z_start_i + 1) // 16)
+        for s_cand in range(z_start_i, z_end_i + 1, step):
+            # Build candidate end near target_dur inside the zone (clamp will adjust if needed)
+            e_cand = s_cand
+            while e_cand < z_end_i and (corrected_segments[e_cand]["end"] - corrected_segments[s_cand]["start"]) < min_sec:
+                e_cand += 1
+            cs, ce = _clamp_segment_range(corrected_segments, s_cand, e_cand, min_sec, max_sec)
+            c_start = corrected_segments[cs]["start"]
+            c_end = corrected_segments[ce]["end"]
+            if any(_clips_overlap(c_start, c_end, x["start"], x["end"]) for x in result):
+                continue
+            slice_segs = corrected_segments[cs : ce + 1]
+            char_count = sum(len(re.sub(r"\s+", "", str(s.get("text", "")))) for s in slice_segs)
+            dur = max(1.0, c_end - c_start)
+            dur_penalty = abs(dur - target_dur) * 0.6
+            score = float(char_count) - dur_penalty
+            if score > best_score:
+                best_score = score
+                best_range = (cs, ce)
+
+        if best_range is not None:
+            cs, ce = best_range
+            slice_segs = corrected_segments[cs : ce + 1]
+            clip = _build_clip_from_range(
+                segments=corrected_segments,
+                s_idx=cs,
+                e_idx=ce,
+                words=words,
+                min_sec=min_sec,
+                max_sec=max_sec,
+                mode=mode,
+                badge=f"{z['label']} 핵심 구간",
+                title=_extract_auto_title(slice_segs, z["label"]),
+                reason=f"전체 흐름({z['label']}) 균형을 위해 핵심 발화 구간을 자동 선별했습니다.",
+                rec_preset="",
+                preset_reason="구간 분위기 기본 프리셋 자동 적용",
+                zone_num=zn,
+            )
+            result.append(clip)
+            covered.add(zn)
+
+    return result[:target_count]
+
+
+def _build_zone_retry_prompt(
+    video_title: str,
+    mode: str,
+    min_sec: int,
+    max_sec: int,
+    zones: List[dict],
+    zone_overview: str,
+    transcript_lines: str,
+    preset_guide: str,
+) -> str:
+    mode_role = {
+        "worship": "찬양·워십",
+        "event": "행사·공연",
+    }.get(mode, "설교")
+    mandates = "\n".join(
+        f"- 클립 {z['zone_num']} (zone={z['zone_num']}, {z['label']}): "
+        f"반드시 **#{z['start_seg_id']} ~ #{z['end_seg_id']}** ({_fmt_mmss(z['start_sec'])} ~ {_fmt_mmss(z['end_sec'])}) 안에서 {min_sec}~{max_sec}초 구간 1개 선정"
+        for z in zones
+    )
+    return f"""이전 추천 결과가 영상 앞부분에 너무 몰려 있었습니다.
+이번에는 **반드시 아래 5개 구간에서 각각 정확히 1개씩** {mode_role} 숏츠 클립을 골라 전체 타임라인을 고르게 덮으세요.
+
+[영상 제목]: {video_title}
+
+[강제 구간 배정 (위반 금지)]
+{mandates}
+
+[전체 타임라인 5개 구간 범위]
+{zone_overview}
+
+[필수 조건]
+1. `start_seg_id`, `end_seg_id`는 반드시 녹취록의 `#번호`(예: `#285` → `285`)만 정수로 적으세요. **초 단위 시간 숫자를 절대 적지 마세요.**
+2. 각 클립 길이는 **{min_sec}초 이상 ~ {max_sec}초 이하**로 잡으세요.
+3. 서로 겹치지 않게 구간 1~5에서 각각 1개씩 총 5개를 반환하세요.
+4. `title`은 8~18자, 핵심 단어 하나만 `{{c}}단어{{/c}}` 강조. 2줄 시 실제 줄바꿈만 쓰고 `\\n`이나 `/n` 글자를 직접 적지 마세요.
+5. `corrections`에는 추천 5구간 내 오타/성경용어 수정이 필요한 세그먼트만 선별해 넣으세요 (요약·의역 금지).
+
+[사용 가능한 프리셋 ID 목록 (참고)]
+{preset_guide}
+
+[전체 녹취록]
+{transcript_lines}
+"""
+
+
 def recommend_clips_with_gemini(
     video_title: str,
     raw_segments: List[dict],
@@ -798,100 +1297,100 @@ def recommend_clips_with_gemini(
 ) -> Dict:
     """
     Token-efficient Gemini highlight analysis:
-    - Requests segment ID ranges + SPARSE corrections instead of duplicating every subtitle line.
-    - Applies corrections directly back into segments so UI '다시 불러오기' keeps them!
-    - Builds non-truncated timed subtitles using word-level timestamps where possible.
-    - Supports studio_mode: "sermon" | "worship" | "event".
+    - Structures long transcripts into 5 chronological zones to prevent front-clustering.
+    - Uses '#id [mm:ss]' format so Gemini never confuses raw float seconds with segment IDs.
+    - Resolves segment IDs safely (converting mistaken seconds via timestamp lookup, never collapsing to 0).
+    - Automatically retries once with strict 1-clip-per-zone mandates when front-clustering is detected,
+      and applies deterministic spread rescue as a final safeguard.
+    - Applies sparse corrections directly back into segments so UI '다시 불러오기' keeps them.
     """
     cfg = load_config()
     model = cfg.get("gemini_model") or "gemini-3.5-flash-lite"
-    thinking_level = cfg.get("gemini_thinking_level") or "LOW"
+    cfg_thinking = (cfg.get("gemini_thinking_level") or "LOW").upper()
+    thinking_level = "MEDIUM" if (cfg_thinking == "LOW" and len(raw_segments) >= 80) else cfg_thinking
     client = get_gemini_client()
 
     id_to_idx = {s["id"]: idx for idx, s in enumerate(raw_segments)}
-    transcript_lines = "\n".join(
-        f"[{s['id']}] ({s['start']}s~{s['end']}s) {s['text']}" for s in raw_segments
-    )
+    zones = _build_transcript_zones(raw_segments, num_zones=5)
+    zone_overview, transcript_lines = _format_zoned_transcript(raw_segments, zones)
+    overview_block = f"\n[전체 타임라인 5개 구간 범위]\n{zone_overview}\n" if zone_overview else ""
 
     mode = (studio_mode or "sermon").strip().lower()
     preset_guide = format_preset_catalog_for_prompt(mode)
     if mode == "worship":
         prompt = f"""당신은 한국 교회 찬양·워십 숏폼 전문 PD이자 찬양 가사 교정 전문가입니다.
-아래 찬양 영상 제목과 번호가 매겨진 가사/녹취록을 분석해, 가장 은혜롭고 감동이 깊은 후렴·클라이맥스·브릿지 숏츠 구간 5개를 선정하세요.
+아래 찬양 영상 제목과 구간별 가사/녹취록을 분석해, 전체 흐름에 고르게 분포된 핵심 후렴·클라이맥스·브릿지 숏츠 구간 5개를 선정하세요.
 
 [영상 제목]: {video_title}
-
-[사용 가능한 프리셋 ID 목록]
-{preset_guide}
-
+{overview_block}
 [필수 조건]
-1. 각 구간은 start_seg_id ~ end_seg_id 범위의 길이가 반드시 **{min_sec}초 이상 ~ {max_sec}초 이하**가 되도록 잡으세요.
-   (중요: 녹취록의 시작/종료 초 차이를 계산해 {min_sec}초 미만인 짧은 구간을 뽑지 마세요!)
-2. **전체 타임라인(초반·중반·후반·피날레)**에 고르게 분포하도록 서로 겹치지 않는 핵심 찬양 구간 5개를 고르세요.
+1. `start_seg_id`, `end_seg_id`는 반드시 녹취록의 `#번호`(예: `#285` → `285`)만 정수로 적으세요. **절대 초(시간) 숫자를 적지 마세요.** 각 구간 길이는 반드시 **{min_sec}초 이상 ~ {max_sec}초 이하**가 되어야 합니다.
+2. **초반 편중 절대 금지**: `구간 1/5`에서 2개 이상 뽑지 말고, 오프닝 멘트·전주만 몰아 뽑지 마세요. `구간 1~5` 전체에서 **각 구간당 1개씩(최소 중반·후반·피날레에서 3개 이상)** 서로 겹치지 않는 5개를 선별하세요.
 3. 각 구간 메타:
+   - zone: 해당 클립이 속한 구간 번호 (1~5)
    - badge: 곡 제목 또는 예배/찬양 테마 (10~20자)
-   - title: 메인 큰 제목 (감동적인 핵심 가사 훅 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그를 적용하세요. 2줄로 나눌 때는 **실제 줄바꿈만** 사용하고 `\\n`이나 `/n` 글자를 절대 직접 적지 마세요!)
+   - title: 메인 큰 제목 (감동적인 핵심 가사 훅 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그 적용. 2줄 시 **실제 줄바꿈만** 사용하고 `\\n`이나 `/n` 글자를 절대 직접 적지 마세요!)
    - reason: 왜 이 찬양 구간이 숏츠로 좋은지 한 줄 설명
-   - recommended_preset: 위 프리셋 ID 목록 중 이 구간 분위기에 가장 잘 맞는 ID 1개
+   - recommended_preset: 아래 프리셋 ID 목록 중 이 구간 분위기에 가장 잘 맞는 ID 1개
    - preset_reason: 해당 프리셋을 추천한 이유 한 줄
 4. 영상 제목/녹취록에서 sermon_date(예배 날짜 예: 2026.12.20), scripture(곡 제목 또는 예배명), sermon_title(찬양팀/행사 제목)을 추출하세요.
 5. ★토큰 절약 + 정확한 가사 교정★
-   전체 자막을 복사해 출력하지 마세요! 대신 **추천된 5구간 안에 포함된 세그먼트 중** 실제 음성 인식 오타(찬양 가사·신학 용어·띄어쓰기 오류)가 있는 세그먼트만 `corrections` 목록에 담아 수정하세요.
-   **절대 요약·의역·가사 삭제하지 마세요.** 실제 불린 가사 그대로 유지하세요.
+   추천된 5구간 안에 포함된 세그먼트 중 실제 음성 인식 오타(찬양 가사·신학 용어·띄어쓰기 오류)가 있는 세그먼트만 `corrections` 목록에 담아 수정하세요. **절대 요약·의역·가사 삭제하지 마세요.**
+
+[사용 가능한 프리셋 ID 목록 (참고)]
+{preset_guide}
 
 [찬양 녹취록]
 {transcript_lines}
 """
     elif mode == "event":
         prompt = f"""당신은 한국 교회 행사·공연 숏폼 전문 PD이자 자막 교정 전문가입니다.
-아래 교회 행사/공연 영상 제목과 번호가 매겨진 녹취록을 분석해, 가장 생동감 있고 감동적이거나 웃음/여운이 남는 하이라이트 숏츠 구간 5개를 선정하세요.
+아래 교회 행사/공연 영상 제목과 구간별 녹취록을 분석해, 전체 순서에 고르게 분포된 하이라이트 숏츠 구간 5개를 선정하세요.
 
 [영상 제목]: {video_title}
-
-[사용 가능한 프리셋 ID 목록]
-{preset_guide}
-
+{overview_block}
 [필수 조건]
-1. 각 구간은 start_seg_id ~ end_seg_id 범위의 길이가 반드시 **{min_sec}초 이상 ~ {max_sec}초 이하**가 되도록 잡으세요.
-   (중요: 녹취록의 시작/종료 초 차이를 계산해 {min_sec}초 미만인 짧은 구간을 뽑지 마세요!)
-2. 성탄 발표회, 성가대/특송, 아동·청년 공연, 수련회, 간증 등 맥락에서 **초반·중반·후반·피날레**에 고르게 퍼진 서로 겹치지 않는 최고의 하이라이트 5개를 고르세요. (가장 앞 인트로만 뽑지 마세요!)
+1. `start_seg_id`, `end_seg_id`는 반드시 녹취록의 `#번호`(예: `#285` → `285`)만 정수로 적으세요. **절대 초(시간) 숫자를 적지 마세요.** 각 구간 길이는 반드시 **{min_sec}초 이상 ~ {max_sec}초 이하**가 되어야 합니다.
+2. **초반 편중 절대 금지**: `구간 1/5`에서 2개 이상 뽑지 말고, 가장 앞 인트로·환영사만 몰아 뽑지 마세요. `구간 1~5` 전체에서 **각 구간당 1개씩(최소 중반·후반·피날레에서 3개 이상)** 서로 겹치지 않는 최고의 하이라이트 5개를 선별하세요.
 3. 각 구간 메타:
+   - zone: 해당 클립이 속한 구간 번호 (1~5)
    - badge: 순서명 또는 행사 부제 (10~20자)
-   - title: 메인 큰 제목 (활기차고 매력적인 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그를 적용하세요. 2줄로 나눌 때는 **실제 줄바꿈만** 사용하고 `\\n`이나 `/n` 글자를 절대 직접 적지 마세요!)
+   - title: 메인 큰 제목 (활기차고 매력적인 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그 적용. 2줄 시 **실제 줄바꿈만** 사용하고 `\\n`이나 `/n` 글자를 절대 직접 적지 마세요!)
    - reason: 왜 이 장면이 숏츠로 좋은지 한 줄 설명
-   - recommended_preset: 위 프리셋 ID 목록 중 이 무대 분위기에 가장 잘 맞는 ID 1개
+   - recommended_preset: 아래 프리셋 ID 목록 중 이 무대 분위기에 가장 잘 맞는 ID 1개
    - preset_reason: 해당 프리셋을 추천한 이유 한 줄
 4. 영상 제목/녹취록에서 sermon_date(행사 날짜 예: 2026.12.25), scripture(프로그램/순서명), sermon_title(행사명)을 추출하세요.
 5. ★토큰 절약 + 정확한 원문 교정★
-   전체 자막을 복사해 출력하지 마세요! 대신 **추천된 5구간 안에 포함된 세그먼트 중** 실제 음성 인식 오타·고유명사·띄어쓰기 오류가 있는 세그먼트만 `corrections` 목록에 담아 수정하세요.
-   **절대 요약·의역·문장 삭제하지 마세요.** 실제 발화 그대로 유지하세요.
+   추천된 5구간 안에 포함된 세그먼트 중 실제 음성 인식 오타·고유명사·띄어쓰기 오류가 있는 세그먼트만 `corrections` 목록에 담아 수정하세요. **절대 요약·의역·문장 삭제하지 마세요.**
+
+[사용 가능한 프리셋 ID 목록 (참고)]
+{preset_guide}
 
 [행사/공연 녹취록]
 {transcript_lines}
 """
     else:
         prompt = f"""당신은 한국 교회 설교 숏폼 전문 PD이자 성경 용어 교정 전문가입니다.
-아래 설교 영상 제목과 번호가 매겨진 녹취록을 분석해, 은혜롭고 메시지가 기승전결 있게 완결되는 숏츠 구간 5개를 선정하세요.
+아래 설교 영상 제목과 5개 구간으로 나뉜 녹취록을 끝까지 읽고, 서론·전개·클라이맥스·결론 전체에 고르게 분포된 숏츠 구간 5개를 선정하세요.
 
 [영상 제목]: {video_title}
-
-[사용 가능한 프리셋 ID 목록]
-{preset_guide}
-
+{overview_block}
 [필수 조건]
-1. 각 구간은 start_seg_id ~ end_seg_id 범위의 길이가 반드시 **{min_sec}초 이상 ~ {max_sec}초 이하**가 되도록 잡으세요.
-   (중요: 녹취록의 시작/종료 초 차이를 계산해 {min_sec}초 미만인 짧은 구간을 뽑지 마세요!)
-2. **전체 설교 흐름(서론·본론·결론)**에서 서로 겹치지 않는 다양한 핵심 포인트를 5개 고르세요.
+1. `start_seg_id`, `end_seg_id`는 반드시 녹취록의 `#번호`(예: `#285` → `285`)만 정수로 적으세요. **절대 초(시간) 숫자를 적지 마세요.** 각 구간 길이는 반드시 **{min_sec}초 이상 ~ {max_sec}초 이하**가 되어야 합니다.
+2. **초반 편중 절대 금지**: `구간 1/5`에서 2개 이상 뽑지 말고, 오프닝 인사·대표기도·본문 봉독만 몰아 뽑지 마세요. `구간 1~5` 전체에서 **각 구간당 1개씩(최소 중반·후반·결론에서 3개 이상)** 서로 겹치지 않는 핵심 메시지 5개를 선별하세요.
 3. 각 구간 메타:
+   - zone: 해당 클립이 속한 구간 번호 (1~5)
    - badge: 상단 소제목 또는 본문 표기 (10~20자)
-   - title: 메인 큰 제목 (임팩트 있게 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그를 적용하세요. 2줄로 나눌 때는 **실제 줄바꿈만** 사용하고 `\\n`이나 `/n` 글자를 절대 직접 적지 마세요!)
+   - title: 메인 큰 제목 (임팩트 있게 8~18자, 핵심 단어 하나에만 {{c}}강조단어{{/c}} 태그 적용. 2줄 시 **실제 줄바꿈만** 사용하고 `\\n`이나 `/n` 글자를 절대 직접 적지 마세요!)
    - reason: 왜 이 구간이 숏츠로 좋은지 한 줄 설명
-   - recommended_preset: 위 프리셋 ID 목록 중 이 구간 톤과 메시지에 가장 잘 맞는 ID 1개
+   - recommended_preset: 아래 프리셋 ID 목록 중 이 구간 톤과 메시지에 가장 잘 맞는 ID 1개
    - preset_reason: 해당 프리셋을 추천한 이유 한 줄
 4. 영상 제목/설교 서두에서 sermon_date(예: 2026.12.06), scripture(예: 누가복음 1:5-25), sermon_title을 추출하세요.
 5. ★토큰 절약 + 정확한 원문 교정★
-   전체 자막을 복사해 출력하지 마세요! 대신 **추천된 5구간 안에 포함된 세그먼트 중** 실제 음성 인식 오타(예: 사가라→사가랴, 바로 없기는→바라옵기는, 성경 인명/지명/신학 용어 오인식, 어색한 띄어쓰기)가 있는 세그먼트만 `corrections` 목록에 담아 수정하세요.
-   **절대 요약·의역·문장 삭제하지 마세요.** 목사님이 실제로 하신 말씀 그대로 유지하세요.
+   추천된 5구간 안에 포함된 세그먼트 중 실제 음성 인식 오타(예: 사가라→사가랴, 바로 없기는→바라옵기는, 성경 인명/지명/신학 용어 오인식, 어색한 띄어쓰기)가 있는 세그먼트만 `corrections` 목록에 담아 수정하세요. **절대 요약·의역·문장 삭제하지 마세요.**
+
+[사용 가능한 프리셋 ID 목록 (참고)]
+{preset_guide}
 
 [설교 녹취록]
 {transcript_lines}
@@ -911,59 +1410,80 @@ def recommend_clips_with_gemini(
     )
     parsed = json.loads(resp.text)
 
-    # Apply sparse corrections directly into segments (preserving raw_text for reference)
     corrected_segments = [dict(s) for s in raw_segments]
-    applied_corrections = 0
-    for corr in (parsed.get("corrections") or []):
-        sid = corr.get("seg_id")
-        new_txt = normalize_multiline_text(corr.get("corrected_text"), single_line=True)
-        if sid in id_to_idx and new_txt:
-            idx = id_to_idx[sid]
-            old_txt = corrected_segments[idx]["text"]
-            # Safety guard: reject extreme LLM truncation/summarization (>40% length drop)
-            if len(old_txt) >= 12 and len(new_txt) < len(old_txt) * 0.6:
+    applied_corrections = _apply_sparse_corrections(parsed.get("corrections") or [], corrected_segments, id_to_idx)
+    attempt1_clips = _materialize_raw_clips(
+        parsed.get("clips") or [], corrected_segments, id_to_idx, words, min_sec, max_sec, mode, zones
+    )
+
+    clips_out = attempt1_clips
+    if _needs_spread_retry(attempt1_clips, corrected_segments, zones):
+        _status("초반 편중 감지 → 전체 구간(초반·중반·후반·결론) 균형 재선별 중...")
+        retry_prompt = _build_zone_retry_prompt(
+            video_title=video_title,
+            mode=mode,
+            min_sec=min_sec,
+            max_sec=max_sec,
+            zones=zones,
+            zone_overview=zone_overview,
+            transcript_lines=transcript_lines,
+            preset_guide=preset_guide,
+        )
+        try:
+            resp2, used_model2 = _call_gemini_safe(
+                client,
+                model=used_model or model,
+                contents=retry_prompt,
+                schema=SermonAnalysisResult,
+                thinking_level=thinking_level,
+                status_cb=_status,
+            )
+            used_model = used_model2
+            parsed2 = json.loads(resp2.text)
+            applied_corrections += _apply_sparse_corrections(parsed2.get("corrections") or [], corrected_segments, id_to_idx)
+            attempt2_clips = _materialize_raw_clips(
+                parsed2.get("clips") or [], corrected_segments, id_to_idx, words, min_sec, max_sec, mode, zones
+            )
+            clips_out = _select_balanced_clips(attempt2_clips, attempt1_clips, zones, target_count=5)
+        except Exception:
+            # Keep attempt1_clips and let deterministic zone rescue guarantee balanced spread
+            clips_out = attempt1_clips
+
+    if zones and (len(clips_out) < min(5, len(zones)) or _needs_spread_retry(clips_out, corrected_segments, zones)):
+        clips_out = _rescue_uncovered_zones(
+            clips_out, corrected_segments, words, min_sec, max_sec, mode, zones, target_count=5
+        )
+
+    # Final safety fallback for short videos if all Gemini IDs were unparseable
+    if not clips_out and corrected_segments:
+        n = len(corrected_segments)
+        target_n = min(5, max(1, n))
+        step = max(1, n // target_n)
+        for k in range(0, n, step):
+            if len(clips_out) >= 5:
+                break
+            cs, ce = _clamp_segment_range(corrected_segments, k, k, min_sec, max_sec)
+            c_start = corrected_segments[cs]["start"]
+            c_end = corrected_segments[ce]["end"]
+            if any(_clips_overlap(c_start, c_end, x["start"], x["end"]) for x in clips_out):
                 continue
-            if new_txt != old_txt:
-                corrected_segments[idx]["text"] = new_txt
-                corrected_segments[idx]["corrected"] = True
-                applied_corrections += 1
+            clips_out.append(_build_clip_from_range(
+                segments=corrected_segments,
+                s_idx=cs,
+                e_idx=ce,
+                words=words,
+                min_sec=min_sec,
+                max_sec=max_sec,
+                mode=mode,
+                badge=f"추천 구간 {len(clips_out) + 1}",
+                title=_extract_auto_title(corrected_segments[cs : ce + 1], f"추천 구간 {len(clips_out) + 1}"),
+                reason="기본 타임라인 균형 선별 구간",
+                rec_preset="",
+                preset_reason="기본 프리셋 자동 적용",
+                zone_num=_zone_of_time((c_start + c_end) * 0.5, zones),
+            ))
 
-    # Build deterministic clips with exact timestamps and smart short caption splits
-    clips_out = []
-    for raw_clip in (parsed.get("clips") or [])[:5]:
-        s_id = raw_clip.get("start_seg_id", 0)
-        e_id = raw_clip.get("end_seg_id", s_id)
-        s_idx = id_to_idx.get(s_id, 0)
-        e_idx = id_to_idx.get(e_id, s_idx)
-        s_idx, e_idx = _clamp_segment_range(corrected_segments, s_idx, e_idx, min_sec, max_sec)
-
-        c_start = corrected_segments[s_idx]["start"]
-        c_end = corrected_segments[e_idx]["end"]
-        slice_segs = corrected_segments[s_idx : e_idx + 1]
-
-        # Build crisp non-truncated subtitles: prefer word-level grouping ONLY if no segment in slice was manually corrected;
-        # otherwise split each corrected segment cleanly so Gemini typo fixes are always preserved!
-        has_corr = any(s.get("corrected") for s in slice_segs)
-        if words and not has_corr:
-            slice_words = [w for w in words if w["end"] > c_start and w["start"] < c_end]
-            subs = build_timed_captions(segments=slice_segs, words=slice_words, max_chars=18, max_lines=2, max_dur=4.2)
-        else:
-            subs = build_timed_captions(segments=slice_segs, words=None, max_chars=18, max_lines=2, max_dur=4.5)
-
-        rec_pid, rec_label = resolve_valid_preset(mode, str(raw_clip.get("recommended_preset") or ""))
-        clips_out.append({
-            "badge": normalize_multiline_text(raw_clip.get("badge"), single_line=True),
-            "title": normalize_multiline_text(raw_clip.get("title"), single_line=False),
-            "reason": normalize_multiline_text(raw_clip.get("reason"), single_line=True),
-            "start": c_start,
-            "end": c_end,
-            "start_seg_id": corrected_segments[s_idx]["id"],
-            "end_seg_id": corrected_segments[e_idx]["id"],
-            "subtitles": subs,
-            "recommended_preset": rec_pid,
-            "preset_label": rec_label,
-            "preset_reason": normalize_multiline_text(raw_clip.get("preset_reason"), single_line=True),
-        })
+    clips_out.sort(key=lambda c: (float(c["start"]), float(c["end"])))
 
     return {
         "sermon_date": normalize_multiline_text(parsed.get("sermon_date"), single_line=True),
